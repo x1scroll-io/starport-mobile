@@ -38,6 +38,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.appcompat.app.AlertDialog;
 import androidx.webkit.JavaScriptReplyProxy;
 import androidx.webkit.WebMessageCompat;
 import androidx.webkit.WebViewCompat;
@@ -55,6 +56,7 @@ import org.json.JSONObject;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -141,6 +143,7 @@ public class DappBrowserPlugin extends Plugin {
     private LinearLayout strip;               // tab chips, shown with 2+ tabs
     private EditText address;
     private ProgressBar progress;
+    private TextView connChip;                 // connection-state chip in the toolbar
     private TextView backBtn;
     private TextView forwardBtn;
     private OnBackPressedCallback backCallback;
@@ -152,6 +155,7 @@ public class DappBrowserPlugin extends Plugin {
     private boolean visible;
     private long seq;
     private final Map<String, Pending> pending = new LinkedHashMap<>();
+    private final Set<String> knownHosts = new HashSet<>();   // curated hosts, pushed by the wallet
 
     // ------------------------------------------------------------ plugin api
 
@@ -264,6 +268,31 @@ public class DappBrowserPlugin extends Plugin {
     public void toast(final PluginCall call) {
         final String text = call.getString("text", "");
         ui(() -> { notice(text); call.resolve(); });
+    }
+
+    /** setConnection({ text }) — update the toolbar's connection-state chip. */
+    @PluginMethod
+    public void setConnection(final PluginCall call) {
+        final String text = call.getString("text", "Not connected");
+        ui(() -> { setConnChip(text); call.resolve(); });
+    }
+
+    /** setKnownHosts({ hosts }) — curated hosts the wallet trusts (address-bar risk check). */
+    @PluginMethod
+    public void setKnownHosts(final PluginCall call) {
+        final JSArray arr = call.getArray("hosts");
+        ui(() -> {
+            knownHosts.clear();
+            if (arr != null) {
+                try {
+                    for (int i = 0; i < arr.length(); i++) {
+                        String h = arr.getString(i);
+                        if (h != null && !h.isEmpty()) knownHosts.add(h.trim().toLowerCase(Locale.ROOT));
+                    }
+                } catch (Exception ignored) { }
+            }
+            call.resolve();
+        });
     }
 
     /** getState() -> { open, visible, bridge, activeId, tabs: [{ id, url, origin }] } */
@@ -638,6 +667,7 @@ public class DappBrowserPlugin extends Plugin {
             }
             active = t;
             hideKeyboard();
+            setConnChip("Not connected");   // reset until the wallet reports this tab's grants
             if (address != null) address.clearFocus();
         }
         t.web.setVisibility(View.VISIBLE);
@@ -811,6 +841,20 @@ public class DappBrowserPlugin extends Plugin {
         column.addView(top, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        // Connection-state chip: whether the site on screen can see the wallet.
+        LinearLayout connRow = new LinearLayout(ctx);
+        connRow.setOrientation(LinearLayout.HORIZONTAL);
+        connRow.setPadding(dp(10), dp(2), dp(10), dp(2));
+        connChip = new TextView(ctx);
+        connChip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        connChip.setGravity(Gravity.CENTER_VERTICAL);
+        connChip.setPadding(dp(10), dp(3), dp(10), dp(3));
+        connChip.setMinHeight(dp(22));
+        connRow.addView(connChip);
+        setConnChip("Not connected");
+        column.addView(connRow, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
         stripScroll = new HorizontalScrollView(ctx);
         stripScroll.setHorizontalScrollBarEnabled(false);
         stripScroll.setVisibility(View.GONE);
@@ -939,6 +983,16 @@ public class DappBrowserPlugin extends Plugin {
         forwardBtn.setAlpha(active.web.canGoForward() ? 1f : 0.35f);
     }
 
+    private void setConnChip(String text) {
+        if (connChip == null) return;
+        if (text == null) text = "Not connected";
+        connChip.setText(text);
+        boolean connected = text.startsWith("Connected");
+        connChip.setTextColor(connected ? Color.rgb(20, 241, 149) : MUTED);
+        connChip.setBackground(pill(connected ? Color.rgb(12, 40, 28) : PANEL,
+                connected ? Color.rgb(20, 241, 149) : BORDER, dp(12), dp(1)));
+    }
+
     private void navigateFromBar() {
         String url = sanitizeUrl(address.getText().toString());
         if (url == null || active == null) {
@@ -947,7 +1001,19 @@ public class DappBrowserPlugin extends Plugin {
         }
         hideKeyboard();
         address.clearFocus();
-        active.web.loadUrl(url);
+        final Tab tab = active;
+        final String target = url;
+        String host = Uri.parse(url).getHost();
+        final String fhost = host == null ? "" : host.toLowerCase(Locale.ROOT);
+        if (!fhost.isEmpty() && !knownHosts.contains(fhost)) {
+            new AlertDialog.Builder(getActivity())
+                    .setMessage("You're opening a site Starport doesn't know. Only continue if you trust it.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Continue", (d, w) -> tab.web.loadUrl(target))
+                    .show();
+            return;
+        }
+        tab.web.loadUrl(target);
     }
 
     private void hideKeyboard() {
@@ -991,6 +1057,7 @@ public class DappBrowserPlugin extends Plugin {
         stripScroll = null;
         address = null;
         progress = null;
+        connChip = null;
         backBtn = null;
         forwardBtn = null;
         if (notify && was) emitState();

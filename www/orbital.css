@@ -1,5 +1,5 @@
 /* Starport Orbital: quiet surfaces, live data, decorative ambient motion. */
-:root{color-scheme:dark;--ink:#eef7fc;--muted:#9eb0c0;--cyan:#28bfff;--line:#a5dfff26;--panel:#0c1720;--shadow:0 12px 28px #0006}
+:root{color-scheme:dark;--ink:#eef7fc;--muted:#9eb0c0;--cyan:#28bfff;--line:#a5dfff26;--panel:#0c1720;--shadow:0 12px 28px #0006;--nav-h:76px}
 *{box-sizing:border-box}
 html{min-width:320px;background:#04090f}
 body{width:400px;max-width:100vw;min-height:580px;margin:0 auto;padding:18px 18px 12px;color:var(--ink);font-family:Inter,"Segoe UI",system-ui,sans-serif;font-size:14px;line-height:1.45;background:radial-gradient(ellipse at 50% 14%,#09334770,transparent 42%),radial-gradient(circle at 12% 8%,#bdeaff70 0 .7px,transparent 1px),radial-gradient(circle at 83% 38%,#bdeaff55 0 .7px,transparent 1px),radial-gradient(circle at 43% 76%,#bdeaff40 0 .7px,transparent 1px),#060c13;background-size:auto,113px 151px,163px 139px,197px 191px,auto;overflow-x:hidden}
@@ -39,10 +39,10 @@ svg{width:22px;height:22px;display:block}
 .total{font-size:32px;font-weight:600;letter-spacing:-1.4px;margin:0;line-height:1.2;font-variant-numeric:tabular-nums;text-shadow:0 2px 15px #00131e;overflow-wrap:anywhere}
 .total-currency{display:block;font-size:11px;letter-spacing:1px;color:#a8d0df;margin-bottom:4px}.total-amount{display:block;font-size:clamp(22px,7vw,30px);letter-spacing:-1px}
 .balance-note{font-size:11px;color:#b2c9d7;margin-top:7px}
-.primary-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:5px 0 23px}
+.primary-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:5px 0 12px}
 .primary-actions button{display:flex;flex-direction:column;align-items:center;gap:7px;padding:13px 8px;margin:0;color:#e7faff;background:linear-gradient(140deg,#1b3544,#0b1823 70%);border:1px solid #85ddf747;border-radius:16px;box-shadow:inset 0 1px #b0edff25,0 5px 16px #0005;font-size:12px}
 .primary-actions svg{width:24px;height:24px;color:var(--cyan)}
-.section-head{display:flex;align-items:center;justify-content:space-between;margin:16px 0 8px}
+.section-head{display:flex;align-items:center;justify-content:space-between;margin:10px 0 8px}
 .section-head h2{font-size:15px;font-weight:600;margin:0}
 .section-head span{font-size:11px;color:var(--muted)}
 .network-filter{border:1px solid var(--line);border-radius:12px;background:#0a1620;margin:0 0 8px}
@@ -65,7 +65,14 @@ summary{cursor:pointer;color:#bad0de;font-size:12px;padding:11px 13px;min-height
 #vals .vrow{min-height:60px;padding:11px 12px}
 #vals .vrow.ours-sticky{position:sticky;top:0;z-index:3;background:linear-gradient(120deg,#13303f,#0a1a26);border-color:#53dcf466;box-shadow:0 6px 14px #000b}
 .bottom-nav{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);z-index:30;width:min(364px,calc(100vw - 28px));display:grid;grid-template-columns:repeat(3,1fr);gap:6px;border:1px solid var(--line);border-radius:16px;background:#09121b;padding:5px;margin-top:18px;box-shadow:0 -8px 20px #04090fbb}
-body:has(.bottom-nav){padding-bottom:100px}
+/* The fixed nav floats over the scrollport, so the scroll container reserves
+   nav height + bottom offset + a 16px gap. scroll-padding-bottom makes
+   scrollIntoView / anchor navigation land clear of the bar too. */
+html{scroll-padding-bottom:calc(var(--nav-h) + 26px)}
+body:has(.bottom-nav){padding-bottom:calc(var(--nav-h) + 26px)}
+/* Onboarding / seed / unlock (no nav): keep the legal footer clear of the
+   fold with comfortable bottom padding so it scrolls fully into view. */
+body:not(:has(.bottom-nav)){padding-bottom:32px}
 .bottom-nav button{display:flex;align-items:center;flex-direction:column;gap:5px;background:none;color:var(--muted);border:0;box-shadow:none;font-size:11px;margin:0;padding:9px 4px;min-height:60px}
 .bottom-nav button[aria-current]{color:var(--cyan);background:linear-gradient(#53dcf412,transparent);border-radius:11px}
 .extra-tools{margin-top:10px}.extra-tools summary{font-size:11px;text-align:center;color:var(--muted)}
@@ -92,12 +99,27 @@ button.mini.qrbtn{display:inline-flex;align-items:center;justify-content:center;
 .setting-row{display:flex;align-items:center;justify-content:space-between;gap:15px;width:100%;padding:14px;margin:6px 0;text-align:left;text-decoration:none;border:1px solid var(--line);border-radius:13px;background:linear-gradient(120deg,#12232f,#0b1620);color:var(--ink);box-shadow:none;min-height:65px;font-weight:400}
 .setting-row strong{display:block;font-size:13px;font-weight:600}.setting-row small{display:block;color:var(--muted);font-size:11px;margin-top:3px}.setting-row>span:last-child{color:#71bfd8}
 .settings-group{border:1px solid var(--line);border-radius:13px;background:#0b1721;margin:10px 0;padding:0 8px}.settings-group>p{padding:0 7px 8px;font-size:13px;color:#b6cbd6}.settings-group summary{font-size:13px;padding:14px 7px}.settings-group .setting-row{border-color:transparent}
+/* Networks screen — one row per chain with a status dot, Edit and Reset */
+.netrow{border:1px solid var(--line);border-radius:13px;background:#0b1721;margin:10px 0;padding:12px 13px}
+.netrow-top{display:flex;align-items:center;gap:8px}
+.netrow-name{font-size:14px;font-weight:600;color:var(--ink)}
+.netrow-sym{font-size:11px;color:var(--muted);background:#ffffff1f;border:1px solid #ffffff33;padding:1px 7px;border-radius:999px}
+.net-dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.net-dot.st-check{background:#8b93a5}.net-dot.st-ok{background:#14F195;box-shadow:0 0 8px #14F195aa}.net-dot.st-fail{background:#FF8A80;box-shadow:0 0 8px #FF8A80aa}
+.netrow-rpc{font-size:12px;color:var(--muted);word-break:break-all;margin-top:5px}
+.netrow-actions{display:flex;gap:8px;margin-top:10px}
+.netrow-actions button{flex:1;min-width:0}
+.netrow-editor{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+.netrow-editor input{width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #2A3563;background:#0B1026;color:#fff;font-size:13px}
 .session-line{font-size:11px;color:var(--muted);margin:10px 3px}.legal-footer{display:flex;justify-content:center;gap:18px;margin:18px 0 4px;font-size:10px}.legal-footer a{color:#9bb5c6;text-decoration:none;display:inline-flex;align-items:center;min-height:44px;padding:4px 8px}.legal-page{width:650px;max-width:100%;padding:28px}.legal-page p,.legal-page li{color:#bdcddb;font-size:14px;line-height:1.75}.legal-page h2{font-size:18px;margin-top:28px}.legal-page a{color:var(--cyan);display:inline-flex;align-items:center;min-height:24px;padding:0 2px}
 /* inline explorer/help links — ≥24px hit area for touch (QA P2 #5) */
 .xlink{display:inline-flex;align-items:center;min-height:24px;padding:3px 6px;vertical-align:middle;border-radius:8px}
 /* onboarding advanced passphrase (QA P1 #2) */
 .ppadvanced{margin:14px 0 4px}
 .pptoggle{display:block;width:100%;text-align:left;background:none;border:0;box-shadow:none;color:var(--muted);font-size:12px;padding:8px 2px;min-height:32px;cursor:pointer}
+/* Coarse pointers need a ≥44px hit area for the 25th-word toggle (QA P1 #2).
+   Desktop keeps the tighter 32px density. */
+@media(pointer:coarse){.pptoggle{min-height:44px;padding-top:12px;padding-bottom:12px}}
 .pptoggle:hover{color:var(--ink)}
 .ppbox{margin:6px 0 0}
 .ppbox input{width:100%;box-sizing:border-box;margin:6px 0}
@@ -122,7 +144,7 @@ body.sidepanel .bottom-nav{width:calc(100% - 28px);max-width:684px}
 #refresh[aria-busy] svg{animation:orbit 1s linear infinite}
 
 .brand-mark{width:27px;height:27px}.brand-gyro{width:180px;height:172px;position:relative;margin:auto;flex-shrink:0}.brand-gyro canvas,.brand-still{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.brand-still{padding:24px}.brand-gyro[data-ready="true"] .brand-still{visibility:hidden}
-.balance-hero{height:auto!important;display:flex;flex-direction:column;gap:0;margin:6px 0 14px}.balance-content{position:relative}.balance-content .total-amount{font-size:28px}.welcome-brand{margin:0 auto 12px}
+.balance-hero{height:auto!important;display:flex;flex-direction:column;gap:0;margin:6px 0 8px}.balance-content{position:relative}.balance-content .total-amount{font-size:28px}.welcome-brand{margin:0 auto 12px}
 #update-notice{padding:10px 12px;margin:8px 0;border:1px solid #65dfff55;border-radius:10px;background:#102936;color:#d3f6ff;font-size:12px;overflow-wrap:anywhere}
 
 /* Password visibility: masked = crossed eye; visible = open eye. */
@@ -220,6 +242,15 @@ body{isolation:isolate}.wallet-cinema{position:fixed;inset:0;z-index:-1;overflow
 .brow .busd .retry-bal{color:#efc199;text-decoration:underline}
 .unit{overflow-wrap:anywhere}
 
+/* Wallets list (#alist): account rows use a bare <div style="flex:1"> for the
+   name/description and .mini icon buttons (✎/→/🗑) as DIRECT .brow children.
+   The base `button{width:100%}` in popup.html stretches each .mini to the full
+   row width, which collapses the flex:1 text column to 0 and stacks the name
+   one glyph per line. Pin the buttons right at a touch-sized width and give the
+   text column a single-line ellipsis so it stays horizontal at every width. */
+#alist .brow > button.mini{flex:0 0 auto;width:auto;min-width:44px;padding:7px 9px;margin:0}
+#alist .brow > div .bsym,#alist .brow > div .bchain{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
+
 /* Token pickers: the button label + list labels/sublabels truncate with an
    ellipsis instead of spilling across the row / pushing the caret out. */
 .pickerBtn .psym,.prow .psym,.prow .pchain{
@@ -263,7 +294,7 @@ body{isolation:isolate}.wallet-cinema{position:fixed;inset:0;z-index:-1;overflow
 /* The nav is already position:fixed; pin z-index and reserve space beneath it
    so content can never hide behind the bar. */
 .bottom-nav{position:fixed;bottom:10px;z-index:40}
-body:has(.bottom-nav){padding-bottom:116px}
+body:has(.bottom-nav){padding-bottom:calc(var(--nav-h) + 26px)}
 
 /* Flow screens (send / swap / receive / stake / …) used to pin a Back +
    primary-action row to the bottom. §5 moves Back into a fixed TOP header
@@ -292,7 +323,7 @@ body:not(:has(.bottom-nav)) #root > .row2:last-child > button:only-child{width:1
 .screen-title{font-size:18px;font-weight:650;margin:0;letter-spacing:-.3px;line-height:1.25;min-width:0;overflow-wrap:anywhere}
 
 /* --- Collectibles entry + NFT Firewall legend (additive, titanium/cyan) --- */
-.view-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:14px 0 0;padding:4px;border:1px solid var(--line);border-radius:14px;background:#0a1620}
+.view-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 0;padding:4px;border:1px solid var(--line);border-radius:14px;background:#0a1620}
 .view-tabs .view-tab{display:flex;align-items:center;justify-content:center;gap:7px;margin:0;min-height:44px;padding:9px 8px;background:transparent;border:0;box-shadow:none;color:var(--muted);font-size:12px;font-weight:600;border-radius:10px}
 .view-tabs .view-tab svg{width:18px;height:18px}
 .view-tabs .view-tab.on{color:var(--cyan);background:#14303c;box-shadow:inset 0 0 0 1px #53dcf440}
@@ -430,3 +461,13 @@ button.mini.danger{background:linear-gradient(135deg,#3a1b1b,#241010);border-col
 .nftconfirm-row:last-child{border-bottom:0}
 .nftconfirm-row span{color:var(--muted);flex:none}
 .nftconfirm-row b{text-align:right;color:#d5e5ed;min-width:0;overflow-wrap:anywhere;font-weight:600}
+
+/* ── multi-account: from-address line + account sheet ────────────────────── */
+.sendfrom{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#0c1b26;border:1px solid #a5dfff22;border-radius:12px;padding:10px 12px;margin:4px 0 10px;cursor:pointer;color:var(--ink)}
+.sendfrom .sf-label{font-size:11px;font-weight:600;color:#9fb3c8;flex:0 0 auto}
+.sendfrom .sf-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}
+.sendfrom .sf-name{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sendfrom .sf-addr{font-size:11px;color:#9fb3c8;overflow-wrap:anywhere}
+.acct-sheet-list{display:flex;flex-direction:column;margin-top:4px}
+.acct-sheet-list .brow{margin:4px 0}
+.acct-sheet-row[disabled]{opacity:.55;cursor:not-allowed}

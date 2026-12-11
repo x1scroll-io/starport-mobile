@@ -28,20 +28,40 @@
 
   var TAB_BASE = 7000;                     // background.js tab id = TAB_BASE + native tab id
   var PORT_NAME = 'starport-provider';     // must match background.js
-  var RECENTS_KEY = 'starport_browser_recents';
-  var MAX_RECENTS = 8;
+  var RECENTS_KEY = 'starport_browser_recents';   // base key; per-wallet suffix appended
+  var MAX_RECENTS = 6;
+  var GRANTS_KEY = 'starport_origin_grants';
+  var CHAIN_STATE_KEY = 'starport_chain_state';
   var CHAINS = ['evm', 'solana', 'cardano', 'xrp'];
-  // Shortcuts shown in the launcher. Hosts only — every entry opens https://.
-  var SHORTCUTS = [
-    { name: 'xDEX', host: 'app.xdex.xyz', note: 'X1' },
-    { name: 'SCR1B', host: 'scr1b.xyz', note: 'X1' },
-    { name: 'Uniswap', host: 'app.uniswap.org', note: 'EVM' },
-    { name: 'Jupiter', host: 'jup.ag', note: 'Solana' },
-    { name: 'Raydium', host: 'raydium.io', note: 'Solana' },
-    { name: 'Aerodrome', host: 'aerodrome.finance', note: 'Base' },
-    { name: 'OpenSea', host: 'opensea.io', note: 'NFTs' },
-    { name: 'Magic Eden', host: 'magiceden.io', note: 'NFTs' }
+  // Curated sites, organised into intent sections. Hosts only — every entry
+  // opens https://. `chain` is the tag shown on the card and matched by search.
+  var SECTIONS = [
+    { title: 'Swap', items: [
+      { name: 'Uniswap', host: 'app.uniswap.org', chain: 'EVM' },
+      { name: 'Jupiter', host: 'jup.ag', chain: 'Solana' },
+      { name: 'Raydium', host: 'raydium.io', chain: 'Solana' },
+      { name: 'Aerodrome', host: 'aerodrome.finance', chain: 'Base' }
+    ]},
+    { title: 'NFTs', items: [
+      { name: 'OpenSea', host: 'opensea.io', chain: 'EVM' },
+      { name: 'Magic Eden', host: 'magiceden.io', chain: 'Solana' }
+    ]},
+    { title: 'Bridge & tools', items: [
+      { name: 'Portal Bridge', host: 'portalbridge.com', chain: 'Solana' },
+      { name: 'Jumper', host: 'jumper.exchange', chain: 'EVM' },
+      { name: 'SCR1B', host: 'scr1b.xyz', chain: 'X1' }
+    ]},
+    { title: 'X1', items: [
+      { name: 'xDEX', host: 'app.xdex.xyz', chain: 'X1' },
+      { name: 'X1 Explorer', host: 'explorer.x1.xyz', chain: 'X1' }
+    ]}
   ];
+  var KNOWN_HOSTS = {};   // host -> chain tag (quick lookup + recents tagging)
+  SECTIONS.forEach(function (sec) {
+    sec.items.forEach(function (it) { KNOWN_HOSTS[it.host] = it.chain; });
+  });
+  function isKnownHost(host) { return Object.prototype.hasOwnProperty.call(KNOWN_HOSTS, host); }
+  function chainTagFor(host) { return KNOWN_HOSTS[host] || ''; }
 
   // tabs: [{ id, url, origin }] exactly as the native side reports them.
   var state = { open: false, visible: false, activeId: 0, tabs: [], hiddenForApproval: false };
@@ -137,6 +157,40 @@
   function toast(text) {
     var p = plugin();
     if (p && p.toast) { try { p.toast({ text: String(text) }); } catch (e) {} }
+  }
+
+  // ------------------------------------------------------ connection chip
+  // Whether the site on screen can see the wallet, and on which network.
+  async function connectionLabel() {
+    var t = activeTab();
+    var origin = t && t.origin;
+    if (!origin) return 'Not connected';
+    try {
+      var grants = (await chrome.storage.local.get(GRANTS_KEY))[GRANTS_KEY] || {};
+      var g = grants[origin];
+      if (!g) return 'Not connected';
+      var chains = [];
+      if (g.solana) {
+        var cs = (await chrome.storage.local.get(CHAIN_STATE_KEY))[CHAIN_STATE_KEY] || {};
+        chains.push(cs.solanaNetwork === 'x1' ? 'X1' : 'Solana');
+      }
+      if (g.evm) chains.push('EVM');
+      if (!chains.length) return 'Not connected';
+      return 'Connected \u00B7 ' + chains.join(' \u00B7 ');
+    } catch (e) { return 'Not connected'; }
+  }
+  function pushConnection() {
+    connectionLabel().then(function (label) {
+      var p = plugin();
+      if (p && p.setConnection) { try { p.setConnection({ text: label }); } catch (e) {} }
+    });
+  }
+  // Tell the native toolbar which hosts are curated, so the address bar can
+  // apply the same unknown-site warning the launcher does.
+  function pushKnownHosts() {
+    var p = plugin();
+    if (!p || !p.setKnownHosts) return;
+    try { p.setKnownHosts({ hosts: Object.keys(KNOWN_HOSTS) }); } catch (e) {}
   }
 
   // ------------------------------------------------------- provider events
@@ -255,6 +309,7 @@
     if (state.visible || !state.open) state.hiddenForApproval = false;
     syncPorts();
     refreshUi();
+    pushConnection();
   }
   function activeTab() {
     for (var i = 0; i < state.tabs.length; i++) if (state.tabs[i].id === state.activeId) return state.tabs[i];
@@ -297,8 +352,15 @@
   // Opens the site in a new tab and shows the browser.
   async function open(input) {
     var url = normalizeUrl(input);
+    var host = hostOf(url);
     var p = plugin();
     if (!p) throw new Error('The browser is only available in the Starport Android app.');
+    // Unknown domains get one plain, calm line before they load — nothing
+    // scary for the sites Starport already knows.
+    if (!isKnownHost(host)) {
+      var proceed = await confirmUnknownHost(host);
+      if (!proceed) return { opened: false, cancelled: true };
+    }
     var script = await providerScript();
     var res = await p.open({ url: url, script: script });
     var typed = sheet && sheet.querySelector('#sbr-url');
@@ -328,23 +390,38 @@
   }
 
   // ---------------------------------------------------------------- recents
+  // Per-wallet recents, keyed by the active account so switching accounts keeps
+  // each wallet's history separate. Stored directly in localStorage.
+  async function recentsKey() {
+    try {
+      var id = (await chrome.storage.local.get('starport_active_account'))['starport_active_account'];
+      if (id) return RECENTS_KEY + ':' + id;
+    } catch (e) {}
+    return RECENTS_KEY;
+  }
   async function getRecents() {
     try {
-      var r = await chrome.storage.local.get(RECENTS_KEY);
-      var list = r && r[RECENTS_KEY];
+      var list = JSON.parse(localStorage.getItem(await recentsKey()) || '[]');
       return Array.isArray(list) ? list.filter(function (x) { return typeof x === 'string' && /^https:\/\/[^/]+$/.test(x); }) : [];
     } catch (e) { return []; }
   }
   async function rememberRecent(origin) {
     try {
+      var key = await recentsKey();
       var list = (await getRecents()).filter(function (x) { return x !== origin; });
       list.unshift(origin);
-      var o = {}; o[RECENTS_KEY] = list.slice(0, MAX_RECENTS);
-      await chrome.storage.local.set(o);
+      localStorage.setItem(key, JSON.stringify(list.slice(0, MAX_RECENTS)));
+    } catch (e) {}
+  }
+  async function removeRecent(origin) {
+    try {
+      var key = await recentsKey();
+      var list = (await getRecents()).filter(function (x) { return x !== origin; });
+      localStorage.setItem(key, JSON.stringify(list));
     } catch (e) {}
   }
   async function clearRecents() {
-    try { await chrome.storage.local.remove(RECENTS_KEY); } catch (e) {}
+    try { localStorage.removeItem(await recentsKey()); } catch (e) {}
   }
 
   // --------------------------------------------------------------------- ui
@@ -401,12 +478,36 @@
       '#starport-br-sheet .tab .go.on{border-color:#3D5AFE;background:#1A2350}',
       '#starport-br-sheet .tab .x{flex:none;width:42px;background:#141B3C;color:#8C9EFF;border:1px solid #2A3160;font-size:16px;padding:8px 0}',
       '#starport-br-sheet .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}',
-      '#starport-br-sheet .tile{background:#141B3C;border:1px solid #2A3160;border-radius:10px;padding:10px 12px;text-align:left;color:#E8EAF6}',
-      '#starport-br-sheet .tile b{display:block;font-size:13px}',
-      '#starport-br-sheet .tile span{display:block;font-size:10px;font-weight:400;color:#8C9EFF;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '#starport-br-sheet .row{display:block;width:100%;background:#141B3C;border:1px solid #2A3160;border-radius:8px;padding:10px 12px;',
-      'margin:0 0 6px;text-align:left;color:#E8EAF6;font:500 13px ui-monospace,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '#starport-br-sheet .note{font-size:11px;line-height:1.45;color:#8C9EFF;margin-top:16px}'
+      '#starport-br-sheet .tile{display:flex;align-items:flex-start;gap:8px;background:#141B3C;border:1px solid #2A3160;',
+      'border-radius:10px;padding:10px;text-align:left;color:#E8EAF6;min-height:44px}',
+      '#starport-br-sheet .tile .mark{flex:none;width:28px;height:28px;border-radius:8px;background:rgba(61,90,254,.22);',
+      'color:#C7D0FF;display:flex;align-items:center;justify-content:center;font:700 13px system-ui;letter-spacing:.02em}',
+      '#starport-br-sheet .tile .tile-body{flex:1;min-width:0}',
+      '#starport-br-sheet .tile b{display:block;font-size:12.5px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '#starport-br-sheet .tile .tile-host{display:block;font-size:10px;color:#8C9EFF;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}',
+      '#starport-br-sheet .tag{display:inline-block;font-size:9px;font-weight:700;letter-spacing:.04em;',
+      'color:#8C9EFF;background:rgba(61,90,254,.14);border:1px solid rgba(140,158,255,.35);border-radius:5px;padding:1px 5px;line-height:1.3;margin-top:4px}',
+      '#starport-br-sheet .goto{display:flex;align-items:center;gap:8px;width:100%;background:#1A2350;border:1px solid #3D5AFE;',
+      'border-radius:8px;padding:12px;text-align:left;color:#E8EAF6;margin:10px 0 2px;min-height:44px}',
+      '#starport-br-sheet .goto .goto-label{flex:none;font-size:11px;color:#8C9EFF;font-weight:600}',
+      '#starport-br-sheet .goto .goto-host{flex:1;min-width:0;font:600 13px ui-monospace,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '#starport-br-sheet .recent{display:flex;align-items:center;gap:6px;margin:0 0 6px}',
+      '#starport-br-sheet .recent-go{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:#141B3C;border:1px solid #2A3160;',
+      'border-radius:8px;padding:10px 12px;text-align:left;color:#E8EAF6;min-height:44px}',
+      '#starport-br-sheet .recent-go .recent-host{flex:1;min-width:0;font:500 13px ui-monospace,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '#starport-br-sheet .recent-go .tag{margin-top:0;flex:none}',
+      '#starport-br-sheet .recent-x{flex:none;width:44px;height:44px;min-height:44px;background:#141B3C;color:#8C9EFF;border:1px solid #2A3160;',
+      'border-radius:8px;font-size:18px;line-height:1;padding:0}',
+      '#starport-br-sheet .note{font-size:11px;line-height:1.45;color:#8C9EFF;margin-top:16px}',
+      '#starport-br-risk{position:fixed;inset:0;z-index:2147483002;background:rgba(4,7,18,.7);display:flex;align-items:center;justify-content:center;',
+      'padding:24px;box-sizing:border-box}',
+      '#starport-br-risk .risk-box{width:100%;max-width:320px;background:#0B1026;border:1px solid #2A3160;border-radius:12px;padding:18px;color:#E8EAF6;box-sizing:border-box}',
+      '#starport-br-risk .risk-msg{font:600 14px/1.5 system-ui;margin:0 0 12px}',
+      '#starport-br-risk .risk-host{font:500 12px ui-monospace,monospace;color:#8C9EFF;margin:0 0 16px;word-break:break-all}',
+      '#starport-br-risk .risk-actions{display:flex;gap:8px}',
+      '#starport-br-risk .risk-actions button{flex:1;font:600 13px system-ui;border:none;border-radius:8px;padding:11px;cursor:pointer}',
+      '#starport-br-risk .primary{background:#3D5AFE;color:#fff}',
+      '#starport-br-risk .ghost{background:#141B3C;color:#E8EAF6;border:1px solid #2A3160}'
     ].join('');
     document.head.appendChild(style);
 
@@ -499,6 +600,19 @@
   function closeSheet() { if (sheet) sheet.style.display = 'none'; }
 
   var renderSeq = 0;
+  function matchItem(it, q) {
+    if (!q) return true;
+    return it.name.toLowerCase().indexOf(q) >= 0 ||
+           it.host.toLowerCase().indexOf(q) >= 0 ||
+           it.chain.toLowerCase().indexOf(q) >= 0;
+  }
+  // Host to open when the typed text reads as a URL or a bare domain.
+  function goHostFor(input) {
+    var s = String(input || '').trim();
+    if (!s || /\s/.test(s)) return '';
+    try { return hostOf(normalizeUrl(s)); } catch (e) { return ''; }
+  }
+
   async function renderSheet() {
     if (!sheet) return;
     var seq = ++renderSeq;
@@ -533,44 +647,119 @@
       sheet.appendChild(el('div', { 'class': 'label' }, 'New tab'));
     }
 
+    // One search field — filters the whole set (name / domain / chain) as you
+    // type, and doubles as the address bar.
     var form = el('form', { autocomplete: 'off', novalidate: '' });
-    var input = el('input', { id: 'sbr-url', type: 'text', inputmode: 'url', enterkeyhint: 'go', autocapitalize: 'off', autocorrect: 'off',
-      spellcheck: 'false', placeholder: 'Site address, e.g. app.xdex.xyz' });
+    var input = el('input', { id: 'sbr-url', type: 'text', enterkeyhint: 'go', autocapitalize: 'off', autocorrect: 'off',
+      spellcheck: 'false', placeholder: 'Search sites, or enter an address' });
     input.value = typed;
-    var go = el('button', { 'class': 'primary', type: 'submit' }, 'Go');
     var err = el('div', { 'class': 'err', id: 'sbr-err' });
-    form.appendChild(input); form.appendChild(go);
-    form.onsubmit = function (ev) { ev.preventDefault(); launch(input.value, err); };
+    form.appendChild(input);
     sheet.appendChild(form);
     sheet.appendChild(err);
 
-    sheet.appendChild(el('div', { 'class': 'label' }, 'Shortcuts'));
-    var grid = el('div', { 'class': 'grid' });
-    SHORTCUTS.forEach(function (s) {
-      var t = el('button', { 'class': 'tile', type: 'button' });
-      t.appendChild(el('b', null, s.name));
-      t.appendChild(el('span', null, s.host + ' · ' + s.note));
-      t.onclick = function () { launch('https://' + s.host, err); };
-      grid.appendChild(t);
-    });
-    sheet.appendChild(grid);
+    var results = el('div', { id: 'sbr-results' });
+    sheet.appendChild(results);
 
-    if (recents.length) {
-      sheet.appendChild(el('div', { 'class': 'label' }, 'Recent'));
+    input.oninput = function () { renderResults(input, results, err, recents); };
+    form.onsubmit = function (ev) {
+      ev.preventDefault();
+      var v = input.value;
+      var gh = goHostFor(v);
+      launch(gh ? ('https://' + gh) : v, err);
+    };
+    renderResults(input, results, err, recents);
+  }
+
+  function renderResults(input, results, err, recents) {
+    results.textContent = '';
+    var typed = input.value;
+    var q = typed.trim().toLowerCase();
+    var goHost = q ? goHostFor(typed) : '';
+
+    // A typed address that parses as a URL / bare domain → a "Go to" row at top.
+    if (goHost) {
+      var g = el('button', { 'class': 'goto', type: 'button' });
+      g.appendChild(el('span', { 'class': 'goto-label' }, 'Go to'));
+      g.appendChild(el('span', { 'class': 'goto-host' }, goHost));
+      g.onclick = function () { launch('https://' + goHost, err); };
+      results.appendChild(g);
+    }
+
+    // Recents sit above the sections (hidden while a search is active).
+    if (!q && recents.length) {
+      results.appendChild(el('div', { 'class': 'label' }, 'Recent'));
       recents.forEach(function (o) {
-        var r = el('button', { 'class': 'row', type: 'button' }, hostOf(o));
-        r.onclick = function () { launch(o, err); };
-        sheet.appendChild(r);
+        var h = hostOf(o);
+        var tag = chainTagFor(h) || 'Web';
+        var r = el('div', { 'class': 'recent' });
+        var rb = el('button', { 'class': 'recent-go', type: 'button' });
+        rb.appendChild(el('span', { 'class': 'recent-host' }, h));
+        rb.appendChild(el('span', { 'class': 'tag' }, tag));
+        rb.onclick = function () { launch(o, err); };
+        var rx = el('button', { 'class': 'recent-x', type: 'button', 'aria-label': 'Remove ' + h }, '\u00D7');
+        rx.onclick = function () { removeRecent(o).then(renderSheet); };
+        r.appendChild(rb); r.appendChild(rx);
+        results.appendChild(r);
       });
       var clr = el('button', { 'class': 'link', type: 'button' }, 'Clear recent sites');
       clr.onclick = function () { clearRecents().then(renderSheet); };
-      sheet.appendChild(clr);
+      results.appendChild(clr);
     }
 
-    sheet.appendChild(el('div', { 'class': 'note' },
-      'A site sees your address only after you approve a connection, and every signature or ' +
-      'transaction asks you first. Check the address at the top of the browser before you approve anything.'));
+    // Sections, filtered to what matches the query.
+    var any = false;
+    SECTIONS.forEach(function (sec) {
+      var items = q ? sec.items.filter(function (it) { return matchItem(it, q); }) : sec.items;
+      if (!items.length) return;
+      any = true;
+      results.appendChild(el('div', { 'class': 'label' }, sec.title));
+      var grid = el('div', { 'class': 'grid' });
+      items.forEach(function (s) {
+        var t = el('button', { 'class': 'tile', type: 'button' });
+        t.appendChild(el('span', { 'class': 'mark' }, (s.name.charAt(0) || '?').toUpperCase()));
+        var body = el('span', { 'class': 'tile-body' });
+        body.appendChild(el('b', null, s.name));
+        body.appendChild(el('span', { 'class': 'tile-host' }, s.host));
+        body.appendChild(el('span', { 'class': 'tag' }, s.chain));
+        t.appendChild(body);
+        t.onclick = function () { launch('https://' + s.host, err); };
+        grid.appendChild(t);
+      });
+      results.appendChild(grid);
+    });
+    if (q && !any && !goHost) {
+      results.appendChild(el('div', { 'class': 'note' }, 'No matching sites. Type a full address to open it.'));
+    }
+    if (!q) {
+      results.appendChild(el('div', { 'class': 'note' },
+        'A site sees your address only after you approve a connection, and every signature or ' +
+        'transaction asks you first. Check the address at the top of the browser before you approve anything.'));
+    }
   }
+
+  // One calm line before an unknown domain loads. Known sites skip this.
+  function confirmUnknownHost(host) {
+    return new Promise(function (resolve) {
+      var ov = el('div', { id: 'starport-br-risk' });
+      var box = el('div', { 'class': 'risk-box' });
+      box.appendChild(el('p', { 'class': 'risk-msg' },
+        "You're opening a site Starport doesn't know. Only continue if you trust it."));
+      box.appendChild(el('div', { 'class': 'risk-host' }, host));
+      var actions = el('div', { 'class': 'risk-actions' });
+      var cancel = el('button', { 'class': 'ghost', type: 'button' }, 'Cancel');
+      var cont = el('button', { 'class': 'primary', type: 'button' }, 'Continue');
+      var done = false;
+      function cleanup() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
+      cancel.onclick = function () { if (done) return; done = true; cleanup(); resolve(false); };
+      cont.onclick = function () { if (done) return; done = true; cleanup(); resolve(true); };
+      actions.appendChild(cancel); actions.appendChild(cont);
+      box.appendChild(actions);
+      ov.appendChild(box);
+      document.body.appendChild(ov);
+    });
+  }
+
   function launch(value, errEl) {
     if (errEl) errEl.textContent = '';
     open(value).catch(function (e) {
@@ -590,6 +779,14 @@
     p.addListener('launcher', function () { openSheet(); });   // "+" in the browser
     hookApprovalWindows();
     mountUi();
+    pushKnownHosts();
+    // Re-paint the connection chip whenever a site is granted/revoked or the
+    // active SVM network changes.
+    if (chrome.storage && chrome.storage.onChanged && chrome.storage.onChanged.addListener) {
+      chrome.storage.onChanged.addListener(function (changes, area) {
+        if (area === 'local' && (changes[GRANTS_KEY] || changes[CHAIN_STATE_KEY])) pushConnection();
+      });
+    }
     // Re-sync after a WebView reload while a native session is still open.
     if (p.getState) {
       Promise.resolve(p.getState()).then(function (s) { if (s && s.open) onState(s); }).catch(function () {});
