@@ -485,6 +485,19 @@ button.mini.danger{background:linear-gradient(135deg,#3a1b1b,#241010);border-col
 .price-error .retry-price{color:#f3c98a;text-decoration:underline;cursor:pointer}
 .stale-tag{color:#8a9aa4;font-size:10px;font-style:italic;letter-spacing:.02em}
 
+/* Rec #3 — cache-first home paint: quiet shimmer on the numeric field of a
+   row/chain still refreshing, never the whole row. The value stays readable
+   under a moving highlight band. */
+.shimmer{position:relative;overflow:hidden;border-radius:4px;white-space:nowrap}
+.shimmer::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 0%,#9be8ff26 50%,transparent 100%);transform:translateX(-100%);animation:shimmer-sweep 1.4s ease-in-out infinite;pointer-events:none}
+@keyframes shimmer-sweep{to{transform:translateX(100%)}}
+@media(prefers-reduced-motion:reduce){.shimmer::after{animation:none}}
+
+/* the failed-refresh banner: cached view stays, one line at the top. */
+.cache-banner{background:#2a1d10;border:1px solid #8d6a2466;color:#f3c98a;border-radius:10px;padding:8px 10px;margin:6px 0;font-size:12px;line-height:1.5}
+.cache-banner a{color:#f7d9a4;text-decoration:underline;cursor:pointer;margin-left:6px}
+#refresh-status .cache-fail{color:#f3c98a}
+
 
 /* Opaque cover for the first frame. The static HTML paints before main() has
    decided between onboarding, unlock and home, which flashed the brand mark for

@@ -1,11 +1,11 @@
 {
   "product": "Starport",
-  "version": "0.1.0.76",
+  "version": "0.1.0.77",
   "status": "release candidate; independent audit pending",
-  "sourceSha256": "488cd8c2b9266cbbebb562d2102b170a5f20963e0e857d4b3ee6206f94b8f987",
-  "sourceInputCount": 664,
-  "sourceManifestSha256": "fceb874ebb025fad79b231b1c1ce38d76dbaadd1f3039180032df14b71f35664",
-  "builtAt": "2026-12-12T01:57:49.589Z",
+  "sourceSha256": "4fd97fd55c81e4770a6506c3cfafba4db15ed31c87fc01c826767d0158cdabda",
+  "sourceInputCount": 666,
+  "sourceManifestSha256": "ef669d2fc54043ccc8eb22f0f9c30ea861495b417ff169f98a4574a7120b0894",
+  "builtAt": "2026-12-12T02:40:47.098Z",
   "node": "v22.22.2",
   "resolver": "native esbuild",
   "publicServiceConfiguration": {
@@ -19,7 +19,7 @@
     }
   },
   "treasuryConfigured": false,
-  "commit": "3f9e33ca4c5b96ac51a3f995fd3f3837593841ff",
+  "commit": "3ad2499e23a8cf35a6ad7bb9376e765fdc5321e7",
   "dirty": false,
   "allowDirty": false,
   "baseSourceArchiveSha256": "e04e24e6576653421d4a407119ffc6fca90d97ffc8c716b3de649722736e260d"
