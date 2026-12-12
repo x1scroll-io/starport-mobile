@@ -1,4 +1,4 @@
-Starport 0.1.0.77 — release candidate
+Starport 0.1.0.78 — release candidate
 
 Extract into a new folder. In a disposable Chrome profile, open chrome://extensions,
 enable Developer mode, select Load unpacked, and choose the folder containing

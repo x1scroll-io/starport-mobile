@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Starport",
-  "version": "0.1.0.77",
+  "version": "0.1.0.78",
   "description": "A self-custody crypto wallet. Your keys stay on your device.",
   "action": {
     "default_popup": "popup.html",

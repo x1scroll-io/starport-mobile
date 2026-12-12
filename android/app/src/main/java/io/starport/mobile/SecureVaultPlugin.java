@@ -15,6 +15,7 @@ import android.util.Base64;
 import androidx.biometric.BiometricManager;
 import androidx.biometric.BiometricPrompt;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.pm.PackageInfoCompat;
 import androidx.security.crypto.EncryptedSharedPreferences;
 import androidx.security.crypto.MasterKey;
 
@@ -122,6 +123,27 @@ public class SecureVaultPlugin extends Plugin {
     // =====================================================================
     // key/value store (unchanged surface, mirrors @capacitor/preferences)
     // =====================================================================
+
+    /**
+     * Report the NATIVE app version to the web layer. The wallet's web layer
+     * (chrome.runtime.getManifest().version) carries the WEB-LAYER build number,
+     * not the store build — the updates screen must show the real app version
+     * (versionName) instead. iOS exposes the equivalent (CFBundleShortVersionString)
+     * via its own bridge; the shared web layer reads whichever is present.
+     */
+    @PluginMethod
+    public void getAppVersion(PluginCall call) {
+        JSObject ret = new JSObject();
+        try {
+            android.content.pm.PackageInfo info = getContext().getPackageManager()
+                    .getPackageInfo(getContext().getPackageName(), 0);
+            ret.put("version", info.versionName == null ? "" : info.versionName);
+            ret.put("build", PackageInfoCompat.getLongVersionCode(info));
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("getAppVersion failed: " + e.getMessage(), e);
+        }
+    }
 
     /**
      * Screenshot escape hatch for testers and support. Production keeps
