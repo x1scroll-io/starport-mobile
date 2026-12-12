@@ -480,6 +480,10 @@ button.mini.danger{background:linear-gradient(135deg,#3a1b1b,#241010);border-col
 .chartbox{background:linear-gradient(120deg,#0e1a24,#0a141e);border:1px solid #a5dfff22;border-radius:12px;padding:6px;margin-top:6px}
 .ntag.og{background:#3a2a0f;border-color:#8d6a24;color:#f2b53a}
 .nomarket{color:#6f7d78;font-size:11px;letter-spacing:.02em}
+/* Rec #2 — explicit price states: never a bare dash, never a silent blank. */
+.price-error{color:#e2b06f;font-size:11px;letter-spacing:.02em}
+.price-error .retry-price{color:#f3c98a;text-decoration:underline;cursor:pointer}
+.stale-tag{color:#8a9aa4;font-size:10px;font-style:italic;letter-spacing:.02em}
 
 
 /* Opaque cover for the first frame. The static HTML paints before main() has

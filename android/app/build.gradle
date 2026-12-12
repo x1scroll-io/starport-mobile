@@ -27,8 +27,8 @@ android {
         // (package.json / www/manifest.json carry 0.1.0[.26]); versionCode
         // is the Play Store monotonic integer and starts at 1 for the
         // first upload.
-        versionCode 54
-        versionName "0.7.2"
+        versionCode 55
+        versionName "0.7.3"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
