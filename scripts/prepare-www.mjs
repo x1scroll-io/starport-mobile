@@ -87,6 +87,10 @@ html = html.replace(
 // in-app dApp browser: page shim + wallet-side router (see docs/BROWSER-SPEC.md)
 copyFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'dapp', 'dapp-browser.js'), path.join(WWW, 'dapp-browser.js'));
 
+// dApp browser brand icons (curated set — nominative use only; the icon just
+// identifies the destination). Unknown sites keep a neutral letter tile.
+cpSync(path.join(here, 'dapp', 'icons'), path.join(WWW, 'assets', 'dapp-icons'), { recursive: true });
+
 writeFileSync(path.join(WWW, 'index.html'), html);
 
 // --- 3b. approval.html: inject the shim so approval.js can reach the bus ------

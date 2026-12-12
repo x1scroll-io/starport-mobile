@@ -39,20 +39,22 @@
     { title: 'Swap', items: [
       { name: 'Uniswap', host: 'app.uniswap.org', chain: 'EVM' },
       { name: 'Jupiter', host: 'jup.ag', chain: 'Solana' },
-      { name: 'Raydium', host: 'raydium.io', chain: 'Solana' },
-      { name: 'Aerodrome', host: 'aerodrome.finance', chain: 'Base' }
+      { name: 'Raydium', host: 'raydium.io', chain: 'Solana' }
+    ]},
+    { title: 'More DeFi', items: [
+      { name: 'Aerodrome', host: 'aerodrome.finance', chain: 'Base' },
+      { name: 'xDEX', host: 'app.xdex.xyz', chain: 'X1' }
     ]},
     { title: 'NFTs', items: [
       { name: 'OpenSea', host: 'opensea.io', chain: 'EVM' },
       { name: 'Magic Eden', host: 'magiceden.io', chain: 'Solana' }
     ]},
-    { title: 'Bridge & tools', items: [
+    { title: 'Bridge', items: [
       { name: 'Portal Bridge', host: 'portalbridge.com', chain: 'Solana' },
-      { name: 'Jumper', host: 'jumper.exchange', chain: 'EVM' },
-      { name: 'SCR1B', host: 'scr1b.xyz', chain: 'X1' }
+      { name: 'Jumper', host: 'jumper.exchange', chain: 'EVM' }
     ]},
     { title: 'X1', items: [
-      { name: 'xDEX', host: 'app.xdex.xyz', chain: 'X1' },
+      { name: 'SCR1B', host: 'scr1b.xyz', chain: 'X1' },
       { name: 'X1 Explorer', host: 'explorer.x1.xyz', chain: 'X1' }
     ]}
   ];
@@ -62,6 +64,24 @@
   });
   function isKnownHost(host) { return Object.prototype.hasOwnProperty.call(KNOWN_HOSTS, host); }
   function chainTagFor(host) { return KNOWN_HOSTS[host] || ''; }
+  // Local brand marks for the curated set (nominative use — the icon only
+  // identifies the destination). Unknown sites keep a neutral letter tile.
+  var ICONS = {
+    'app.uniswap.org': 'assets/dapp-icons/uniswap.png',
+    'jup.ag': 'assets/dapp-icons/jupiter.png',
+    'raydium.io': 'assets/dapp-icons/raydium.png',
+    'aerodrome.finance': 'assets/dapp-icons/aerodrome.png',
+    'opensea.io': 'assets/dapp-icons/opensea.png',
+    'magiceden.io': 'assets/dapp-icons/magiceden.png',
+    'app.xdex.xyz': 'assets/dapp-icons/xdex.png',
+    'scr1b.xyz': 'assets/dapp-icons/scr1b.svg',
+    'explorer.x1.xyz': 'assets/dapp-icons/x1explorer.png',
+    'portalbridge.com': 'assets/dapp-icons/portal.png',
+    'jumper.exchange': 'assets/dapp-icons/jumper.png'
+  };
+  function iconFor(host) { return ICONS[host] || ''; }
+  // Inline globe glyph for the address field (stroke inherits text colour).
+  var GLOBE_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.6 2.7 2.6 15.3 0 18M12 3c-2.6 2.7-2.6 15.3 0 18"/></svg>';
 
   // tabs: [{ id, url, origin }] exactly as the native side reports them.
   var state = { open: false, visible: false, activeId: 0, tabs: [], hiddenForApproval: false };
@@ -432,6 +452,12 @@
     if (text != null) n.textContent = text;
     return n;
   }
+  function elHtml(tag, attrs, html) {
+    var n = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) { n.setAttribute(k, attrs[k]); });
+    if (html != null) n.innerHTML = html;
+    return n;
+  }
   function mountUi() {
     // No floating pill: the wallet's top bar has a Browser action. This keeps
     // the launcher sheet + tab plumbing, but skips the overlay that used to sit
@@ -458,47 +484,71 @@
       '#starport-br-dock button:active{transform:scale(.97)}',
       '#starport-br-fab:active{opacity:1;transform:scale(.97)}',
       '#starport-br-sheet{position:fixed;inset:0;z-index:2147483001;background:#0B1026;color:#E8EAF6;display:none;',
-      'flex-direction:column;overflow:auto;box-sizing:border-box;',
-      'padding:calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}',
+      'flex-direction:column;overflow-y:auto;box-sizing:border-box;-webkit-overflow-scrolling:touch;',
+      'padding:calc(12px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}',
       '#starport-br-sheet *{box-sizing:border-box}',
-      '#starport-br-sheet h2{font:700 18px system-ui;margin:0}',
-      '#starport-br-sheet .head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}',
-      '#starport-br-sheet .sub{font-size:11px;color:#8C9EFF;margin:0 0 12px}',
-      '#starport-br-sheet .label{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8C9EFF;margin:14px 0 6px}',
-      '#starport-br-sheet button{font:600 13px system-ui;border:none;border-radius:8px;padding:11px;margin:0;cursor:pointer;width:auto}',
-      '#starport-br-sheet .primary{background:#3D5AFE;color:#fff}',
-      '#starport-br-sheet .ghost{background:#141B3C;color:#E8EAF6;border:1px solid #2A3160}',
-      '#starport-br-sheet .link{background:transparent;color:#8C9EFF;padding:4px 0;font-weight:500;font-size:11px;border:none;box-shadow:none;text-align:left;align-self:flex-start}',
-      '#starport-br-sheet form{display:flex;gap:8px;margin:0}',
-      '#starport-br-sheet input{flex:1;min-width:0;width:auto;margin:0;background:#141B3C;color:inherit;border:1px solid #2A3160;border-radius:8px;padding:11px;font:14px system-ui}',
-      '#starport-br-sheet .err{color:#FFAB91;font-size:12px;margin-top:8px;min-height:15px;word-break:break-word}',
-      '#starport-br-sheet .tab{display:flex;gap:6px;margin:0 0 6px}',
-      '#starport-br-sheet .tab .go{flex:1;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;',
-      'background:#141B3C;color:#E8EAF6;border:1px solid #2A3160;font:500 13px ui-monospace,monospace}',
-      '#starport-br-sheet .tab .go.on{border-color:#3D5AFE;background:#1A2350}',
-      '#starport-br-sheet .tab .x{flex:none;width:42px;background:#141B3C;color:#8C9EFF;border:1px solid #2A3160;font-size:16px;padding:8px 0}',
-      '#starport-br-sheet .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}',
-      '#starport-br-sheet .tile{display:flex;align-items:flex-start;gap:8px;background:#141B3C;border:1px solid #2A3160;',
-      'border-radius:10px;padding:10px;text-align:left;color:#E8EAF6;min-height:44px}',
-      '#starport-br-sheet .tile .mark{flex:none;width:28px;height:28px;border-radius:8px;background:rgba(61,90,254,.22);',
-      'color:#C7D0FF;display:flex;align-items:center;justify-content:center;font:700 13px system-ui;letter-spacing:.02em}',
-      '#starport-br-sheet .tile .tile-body{flex:1;min-width:0}',
-      '#starport-br-sheet .tile b{display:block;font-size:12.5px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '#starport-br-sheet .tile .tile-host{display:block;font-size:10px;color:#8C9EFF;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}',
-      '#starport-br-sheet .tag{display:inline-block;font-size:9px;font-weight:700;letter-spacing:.04em;',
-      'color:#8C9EFF;background:rgba(61,90,254,.14);border:1px solid rgba(140,158,255,.35);border-radius:5px;padding:1px 5px;line-height:1.3;margin-top:4px}',
-      '#starport-br-sheet .goto{display:flex;align-items:center;gap:8px;width:100%;background:#1A2350;border:1px solid #3D5AFE;',
-      'border-radius:8px;padding:12px;text-align:left;color:#E8EAF6;margin:10px 0 2px;min-height:44px}',
-      '#starport-br-sheet .goto .goto-label{flex:none;font-size:11px;color:#8C9EFF;font-weight:600}',
-      '#starport-br-sheet .goto .goto-host{flex:1;min-width:0;font:600 13px ui-monospace,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '#starport-br-sheet .recent{display:flex;align-items:center;gap:6px;margin:0 0 6px}',
-      '#starport-br-sheet .recent-go{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:#141B3C;border:1px solid #2A3160;',
-      'border-radius:8px;padding:10px 12px;text-align:left;color:#E8EAF6;min-height:44px}',
-      '#starport-br-sheet .recent-go .recent-host{flex:1;min-width:0;font:500 13px ui-monospace,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '#starport-br-sheet .recent-go .tag{margin-top:0;flex:none}',
-      '#starport-br-sheet .recent-x{flex:none;width:44px;height:44px;min-height:44px;background:#141B3C;color:#8C9EFF;border:1px solid #2A3160;',
-      'border-radius:8px;font-size:18px;line-height:1;padding:0}',
-      '#starport-br-sheet .note{font-size:11px;line-height:1.45;color:#8C9EFF;margin-top:16px}',
+      '#starport-br-sheet button{font-family:system-ui;cursor:pointer;border:none;margin:0;padding:0;background:none;color:inherit;width:auto;min-height:0;min-width:0;box-shadow:none}',
+      '#starport-br-sheet img{display:block}',
+      // header — one compact title row
+      '#starport-br-sheet .head{display:flex;align-items:center;justify-content:space-between;min-height:44px;margin-bottom:12px}',
+      '#starport-br-sheet .head h2{font:700 20px/1.2 system-ui;margin:0;letter-spacing:-.01em}',
+      '#starport-br-sheet .close{flex:none;width:44px;height:44px;margin-right:-12px;border-radius:10px;color:#8C9EFF;',
+      'font-size:26px;line-height:1;display:flex;align-items:center;justify-content:center}',
+      '#starport-br-sheet .close:active{background:#141B3C}',
+      // address field — first-class
+      '#starport-br-sheet form.addrwrap{display:block;margin:0;padding:0;background:none}',
+      '#starport-br-sheet .addr-box{display:flex;align-items:center;gap:8px;height:48px;background:#141B3C;',
+      'border:1px solid #2A3160;border-radius:12px;padding:0 0 0 12px}',
+      '#starport-br-sheet .addr-box:focus-within{border-color:#3D5AFE}',
+      '#starport-br-sheet .globe{flex:none;width:18px;height:18px;color:#8C9EFF;display:flex;align-items:center;justify-content:center}',
+      '#starport-br-sheet .addr-box input{flex:1;min-width:0;height:100%;background:none;border:none;outline:none;color:#E8EAF6;',
+      'font:500 15px/1 system-ui;margin:0;padding:0}',
+      '#starport-br-sheet .addr-box input::placeholder{color:#5A6592}',
+      '#starport-br-sheet .go{flex:none;height:48px;min-width:64px;padding:0 18px;background:#3D5AFE;color:#fff;',
+      'border-radius:0 11px 11px 0;font:600 14px/1 system-ui}',
+      '#starport-br-sheet .go:active{opacity:.85}',
+      '#starport-br-sheet .caption{font-size:11px;line-height:1.4;color:#8C9EFF;margin:8px 2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '#starport-br-sheet .err{color:#FFAB91;font-size:12px;margin:8px 2px 0;word-break:break-word}',
+      '#starport-br-sheet .err:empty{display:none}',
+      // recents — horizontal chips
+      '#starport-br-sheet .recents{display:flex;gap:8px;overflow-x:auto;margin:12px -16px 4px;padding:0 16px;scrollbar-width:none;-webkit-overflow-scrolling:touch}',
+      '#starport-br-sheet .recents::-webkit-scrollbar{display:none}',
+      '#starport-br-sheet .rchip{flex:none;display:flex;align-items:center;gap:7px;height:44px;padding:0 14px;margin:0;min-width:0;',
+      'background:#141B3C;border:1px solid #2A3160;border-radius:999px;color:#E8EAF6;font:500 13px/1 system-ui}',
+      '#starport-br-sheet .rchip .chip-dot{width:6px;height:6px;border-radius:50%;background:#3D5AFE;flex:none}',
+      '#starport-br-sheet .rchip .chip-host{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px}',
+      '#starport-br-sheet .rchip:active{background:#1A2350}',
+      // sections — compact rows
+      '#starport-br-sheet .section{margin-top:16px}',
+      '#starport-br-sheet .section-label{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;',
+      'color:#8C9EFF;margin:0 2px 8px}',
+      '#starport-br-sheet .row{display:flex;align-items:center;gap:12px;width:100%;height:56px;padding:0 2px;',
+      'text-align:left;border-radius:10px}',
+      '#starport-br-sheet .row:active{background:#141B3C}',
+      '#starport-br-sheet .logo{width:32px;height:32px;border-radius:8px;flex:none;object-fit:contain}',
+      '#starport-br-sheet .mark{flex:none;width:32px;height:32px;border-radius:8px;background:#141B3C;',
+      'border:1px solid #2A3160;color:#C7D0FF;display:flex;align-items:center;justify-content:center;',
+      'font:700 14px/1 system-ui;letter-spacing:.02em}',
+      '#starport-br-sheet .row-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}',
+      '#starport-br-sheet .row-name{font:600 14.5px/1.2 system-ui;color:#E8EAF6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '#starport-br-sheet .row-meta{display:flex;align-items:center;gap:6px;min-width:0}',
+      '#starport-br-sheet .row-host{flex:1;min-width:0;font:400 12px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;color:#8C9EFF;',
+      'overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '#starport-br-sheet .chain{flex:none;font-size:9.5px;font-weight:700;letter-spacing:.05em;color:#8C9EFF;margin:0;',
+      'background:rgba(61,90,254,.16);border:1px solid rgba(140,158,255,.35);border-radius:5px;padding:2px 6px;line-height:1.1}',
+      // open tabs
+      '#starport-br-sheet .tabrow{display:flex;align-items:center;gap:8px}',
+      '#starport-br-sheet .tabrow .row{flex:1;min-width:0;background:#141B3C;border:1px solid #2A3160;padding:0 12px;height:56px}',
+      '#starport-br-sheet .tabrow .row.on{border-color:#3D5AFE;background:#1A2350}',
+      '#starport-br-sheet .tabx{flex:none;width:44px;height:44px;border-radius:10px;background:#141B3C;border:1px solid #2A3160;',
+      'color:#8C9EFF;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center}',
+      '#starport-br-sheet .link{background:none;color:#8C9EFF;font:500 13px/1.2 system-ui;padding:12px 2px 0;text-align:left}',
+      // go-to row + note
+      '#starport-br-sheet .goto{display:flex;align-items:center;gap:10px;width:100%;height:52px;margin-top:12px;padding:0 12px;',
+      'background:#1A2350;border:1px solid #3D5AFE;border-radius:12px;text-align:left}',
+      '#starport-br-sheet .goto .goto-label{flex:none;font:600 11px/1 system-ui;color:#8C9EFF;text-transform:uppercase;letter-spacing:.06em}',
+      '#starport-br-sheet .goto .goto-host{flex:1;min-width:0;font:600 14px/1 ui-monospace,monospace;color:#E8EAF6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '#starport-br-sheet .note{font-size:12px;line-height:1.5;color:#8C9EFF;margin:16px 2px 0}',
       '#starport-br-risk{position:fixed;inset:0;z-index:2147483002;background:rgba(4,7,18,.7);display:flex;align-items:center;justify-content:center;',
       'padding:24px;box-sizing:border-box}',
       '#starport-br-risk .risk-box{width:100%;max-width:320px;background:#0B1026;border:1px solid #2A3160;border-radius:12px;padding:18px;color:#E8EAF6;box-sizing:border-box}',
@@ -613,6 +663,24 @@
     try { return hostOf(normalizeUrl(s)); } catch (e) { return ''; }
   }
 
+  // One curated site → a 56px row: 32px logo (or neutral letter tile), name on
+  // line one, domain + chain chip on line two.
+  function siteRow(s, err) {
+    var t = el('button', { 'class': 'row', type: 'button' });
+    var ic = iconFor(s.host);
+    if (ic) t.appendChild(el('img', { 'class': 'logo', src: ic, alt: '' }));
+    else t.appendChild(el('span', { 'class': 'mark' }, (s.name.charAt(0) || '?').toUpperCase()));
+    var body = el('span', { 'class': 'row-body' });
+    body.appendChild(el('span', { 'class': 'row-name' }, s.name));
+    var meta = el('span', { 'class': 'row-meta' });
+    meta.appendChild(el('span', { 'class': 'row-host' }, s.host));
+    meta.appendChild(el('span', { 'class': 'chain' }, s.chain));
+    body.appendChild(meta);
+    t.appendChild(body);
+    t.onclick = function () { launch('https://' + s.host, err); };
+    return t;
+  }
+
   async function renderSheet() {
     if (!sheet) return;
     var seq = ++renderSeq;
@@ -622,40 +690,57 @@
     var typed = keep ? keep.value : '';
     sheet.textContent = '';
 
+    // Header — one compact title row.
     var head = el('div', { 'class': 'head' });
     head.appendChild(el('h2', null, 'Browser'));
-    var done = el('button', { 'class': 'ghost', type: 'button' }, 'Close');
+    var done = el('button', { 'class': 'close', type: 'button', 'aria-label': 'Close' }, '\u00D7');
     done.onclick = closeSheet;
     head.appendChild(done);
     sheet.appendChild(head);
-    sheet.appendChild(el('p', { 'class': 'sub' }, 'Open a crypto site with Starport connected.'));
 
+    // Open tabs (only while the browser has tabs).
     if (state.open && state.tabs.length) {
-      sheet.appendChild(el('div', { 'class': 'label' }, 'Open tabs'));
+      var tsec = el('div', { 'class': 'section' });
+      tsec.appendChild(el('div', { 'class': 'section-label' }, 'Tabs'));
       state.tabs.forEach(function (t) {
-        var row = el('div', { 'class': 'tab' });
-        var go = el('button', { 'class': 'go' + (t.id === state.activeId ? ' on' : ''), type: 'button' }, tabLabel(t));
+        var tr = el('div', { 'class': 'tabrow' });
+        var go = el('button', { 'class': 'row' + (t.id === state.activeId ? ' on' : ''), type: 'button' });
+        go.appendChild(el('span', { 'class': 'mark' }, (tabLabel(t).charAt(0) || '?').toUpperCase()));
+        var body = el('span', { 'class': 'row-body' });
+        body.appendChild(el('span', { 'class': 'row-name' }, tabLabel(t)));
+        var meta = el('span', { 'class': 'row-meta' });
+        meta.appendChild(el('span', { 'class': 'chain' }, t.id === state.activeId ? 'Active' : 'Open'));
+        body.appendChild(meta);
+        go.appendChild(body);
         go.onclick = function () { resume(t.id); };
-        var x = el('button', { 'class': 'x', type: 'button', 'aria-label': 'Close ' + tabLabel(t) }, '\u00D7');
+        var x = el('button', { 'class': 'tabx', type: 'button', 'aria-label': 'Close ' + tabLabel(t) }, '\u00D7');
         x.onclick = function () { closeTab(t.id); };
-        row.appendChild(go); row.appendChild(x);
-        sheet.appendChild(row);
+        tr.appendChild(go); tr.appendChild(x);
+        tsec.appendChild(tr);
       });
       var all = el('button', { 'class': 'link', type: 'button' }, 'Close all tabs');
       all.onclick = function () { close(); };
-      sheet.appendChild(all);
-      sheet.appendChild(el('div', { 'class': 'label' }, 'New tab'));
+      tsec.appendChild(all);
+      sheet.appendChild(tsec);
     }
 
-    // One search field — filters the whole set (name / domain / chain) as you
-    // type, and doubles as the address bar.
-    var form = el('form', { autocomplete: 'off', novalidate: '' });
+    // Address field — first-class.
+    var form = el('form', { 'class': 'addrwrap', autocomplete: 'off', novalidate: '' });
+    var box = el('div', { 'class': 'addr-box' });
+    box.appendChild(elHtml('span', { 'class': 'globe', 'aria-hidden': 'true' }, GLOBE_SVG));
     var input = el('input', { id: 'sbr-url', type: 'text', enterkeyhint: 'go', autocapitalize: 'off', autocorrect: 'off',
-      spellcheck: 'false', placeholder: 'Search sites, or enter an address' });
+      spellcheck: 'false', placeholder: 'Search or enter address' });
     input.value = typed;
-    var err = el('div', { 'class': 'err', id: 'sbr-err' });
-    form.appendChild(input);
+    var goBtn = el('button', { 'class': 'go', type: 'submit' }, 'Go');
+    box.appendChild(input);
+    box.appendChild(goBtn);
+    form.appendChild(box);
     sheet.appendChild(form);
+
+    // Single caption line, truncated.
+    sheet.appendChild(el('div', { 'class': 'caption' }, 'Open a crypto site with Starport connected.'));
+
+    var err = el('div', { 'class': 'err', id: 'sbr-err' });
     sheet.appendChild(err);
 
     var results = el('div', { id: 'sbr-results' });
@@ -677,7 +762,7 @@
     var q = typed.trim().toLowerCase();
     var goHost = q ? goHostFor(typed) : '';
 
-    // A typed address that parses as a URL / bare domain → a "Go to" row at top.
+    // A typed value that parses as a URL / bare domain → a "Go to" row.
     if (goHost) {
       var g = el('button', { 'class': 'goto', type: 'button' });
       g.appendChild(el('span', { 'class': 'goto-label' }, 'Go to'));
@@ -686,55 +771,34 @@
       results.appendChild(g);
     }
 
-    // Recents sit above the sections (hidden while a search is active).
+    // Recents — horizontal chips under the field (hidden while searching).
     if (!q && recents.length) {
-      results.appendChild(el('div', { 'class': 'label' }, 'Recent'));
+      var chips = el('div', { 'class': 'recents' });
       recents.forEach(function (o) {
         var h = hostOf(o);
-        var tag = chainTagFor(h) || 'Web';
-        var r = el('div', { 'class': 'recent' });
-        var rb = el('button', { 'class': 'recent-go', type: 'button' });
-        rb.appendChild(el('span', { 'class': 'recent-host' }, h));
-        rb.appendChild(el('span', { 'class': 'tag' }, tag));
-        rb.onclick = function () { launch(o, err); };
-        var rx = el('button', { 'class': 'recent-x', type: 'button', 'aria-label': 'Remove ' + h }, '\u00D7');
-        rx.onclick = function () { removeRecent(o).then(renderSheet); };
-        r.appendChild(rb); r.appendChild(rx);
-        results.appendChild(r);
+        var c = el('button', { 'class': 'rchip', type: 'button' });
+        c.appendChild(el('span', { 'class': 'chip-dot' }));
+        c.appendChild(el('span', { 'class': 'chip-host' }, h));
+        c.onclick = function () { launch(o, err); };
+        chips.appendChild(c);
       });
-      var clr = el('button', { 'class': 'link', type: 'button' }, 'Clear recent sites');
-      clr.onclick = function () { clearRecents().then(renderSheet); };
-      results.appendChild(clr);
+      results.appendChild(chips);
     }
 
-    // Sections, filtered to what matches the query.
+    // Curated sections, filtered to what matches the query.
     var any = false;
     SECTIONS.forEach(function (sec) {
       var items = q ? sec.items.filter(function (it) { return matchItem(it, q); }) : sec.items;
       if (!items.length) return;
       any = true;
-      results.appendChild(el('div', { 'class': 'label' }, sec.title));
-      var grid = el('div', { 'class': 'grid' });
-      items.forEach(function (s) {
-        var t = el('button', { 'class': 'tile', type: 'button' });
-        t.appendChild(el('span', { 'class': 'mark' }, (s.name.charAt(0) || '?').toUpperCase()));
-        var body = el('span', { 'class': 'tile-body' });
-        body.appendChild(el('b', null, s.name));
-        body.appendChild(el('span', { 'class': 'tile-host' }, s.host));
-        body.appendChild(el('span', { 'class': 'tag' }, s.chain));
-        t.appendChild(body);
-        t.onclick = function () { launch('https://' + s.host, err); };
-        grid.appendChild(t);
-      });
-      results.appendChild(grid);
+      var section = el('div', { 'class': 'section' });
+      section.appendChild(el('div', { 'class': 'section-label' }, sec.title));
+      items.forEach(function (s) { section.appendChild(siteRow(s, err)); });
+      results.appendChild(section);
     });
+
     if (q && !any && !goHost) {
       results.appendChild(el('div', { 'class': 'note' }, 'No matching sites. Type a full address to open it.'));
-    }
-    if (!q) {
-      results.appendChild(el('div', { 'class': 'note' },
-        'A site sees your address only after you approve a connection, and every signature or ' +
-        'transaction asks you first. Check the address at the top of the browser before you approve anything.'));
     }
   }
 
