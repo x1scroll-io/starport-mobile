@@ -156,6 +156,56 @@ body.sidepanel .bottom-nav{width:calc(100% - 28px);max-width:684px}
 .pwwrap button.eye:active:not(:disabled){transform:translateY(-50%);background:#8fdfff20;box-shadow:none}
 .pwwrap button.eye:focus-visible{outline:2px solid #6be5ff;outline-offset:0}
 
+/* ===========================================================================
+   TAP TARGETS (Rec #1) — enforce ≥44px hit areas. Desktop keeps compact
+   density (32–36px on fine pointers); coarse pointers (phone) get the full
+   44px floor. Discrete controls that were sub-32px on BOTH pointers are
+   fixed everywhere. Layout structure and control placement are unchanged.
+   =========================================================================== */
+
+/* Button-styled links ("View on explorer ↗", "Open on explorer ↗") are
+   <a class="ghost"> — they looked like buttons but had no min-height/padding
+   (~22px tall). Match button.ghost so they read and tap like the buttons they
+   are. Fixed everywhere: a 22px primary action is too small even for a mouse. */
+a.ghost{display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:44px;padding:10px 14px;border-radius:12px;
+  border:1px solid var(--line);background:linear-gradient(145deg,#172631,#0b151f);
+  color:var(--ink);text-decoration:none;font-weight:650;box-shadow:inset 0 1px #ffffff04}
+a.ghost:hover{box-shadow:0 0 18px #54d9fb26,inset 0 1px #ffffff60;filter:brightness(1.07)}
+a.ghost svg{width:16px;height:16px;flex:none}
+
+/* Brand/home link in the header — 44px hit area so the wordmark is tappable
+   like the square icon buttons beside it. */
+.brandbar h1 a{min-height:44px}
+
+/* Inline explorer/help links — ≥32px on fine pointers, 44px on touch. */
+.xlink{min-height:32px}
+
+/* Fee/start-mode tier selectors are <div> tap targets with no guaranteed
+   height. Give them a floor; they are already ~44px so this only enforces. */
+.tier{min-height:44px}
+
+/* Tap-to-copy address/key surfaces — a comfortable floor on both pointers. */
+.addr,.keycopy{min-height:32px}
+
+/* Swap amount "Max" — the inline style forced min-height:0 (~19px). Fixed at
+   the markup; here the CSS floor (36px fine / 44px coarse) holds it. */
+#amtMax{min-height:36px}
+
+/* Coarse pointers (phones): the full 44px floor for every discrete + inline
+   control that was under it. */
+@media(pointer:coarse){
+  summary{min-height:44px}
+  .xlink{min-height:44px;padding-top:10px;padding-bottom:10px}
+  .addr,.keycopy{min-height:44px;padding-top:12px;padding-bottom:12px}
+  .send-to .mini,.send-amt .mini{min-height:44px}
+  #amtMax{min-height:44px}
+  .legal-page a{min-height:44px;padding:4px 6px}
+  /* inline contextual links get a full-height hit area without leaving their line */
+  a.txhash,a.evmlink,a.mact,a.rdismiss,a.rfix,a.copysig,a.jtlink,a.retry-bal,
+  a#clearf,a#warpfin{display:inline-flex;align-items:center;min-height:44px;padding:2px 5px}
+}
+
 /* Decorative astronaut motion never indicates transaction progress. */
 body{isolation:isolate}.wallet-cinema{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:#060c13}.wallet-cinema video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:60% center;opacity:0}.wallet-cinema:after{content:"";position:absolute;inset:0;z-index:2;background:linear-gradient(180deg,#030a13b8,#030a13d9 58%,#030a13ee)}
 

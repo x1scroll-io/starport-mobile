@@ -8405,14 +8405,14 @@ Note: a ${(c/100).toFixed(2)}% transfer fee applies \u2014 the recipient receive
     <input id="fromCA" placeholder="\u2026or paste a token contract address" style="margin-top:6px;font-size:12px" />
     <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px">
       <label class="flabel" for="amt" style="margin:0">Amount</label>
-      <button id="amtMax" class="ghost" type="button" style="width:auto;padding:2px 8px;font-size:11px;line-height:1.2;min-height:0">Max</button>
+      <button id="amtMax" class="ghost" type="button" style="width:auto;padding:4px 10px;font-size:11px;line-height:1.2">Max</button>
     </div>
     <input id="amt" type="number" step="any" min="0" placeholder="0.00" style="width:100%" />
     <div class="bchain" id="balhint" style="margin-top:4px"></div>
     <div class="bchain" id="amtUsd" style="margin-top:2px"></div></section>
     <div class="swap-direction" style="display:flex;justify-content:center;padding:6px 0">
       <button id="swapFlip" class="ghost" type="button" title="Swap the two sides"
-        style="width:38px;height:38px;border-radius:50%;padding:0;font-size:16px;line-height:1">\u21C5</button>
+        style="width:44px;height:44px;min-width:44px;min-height:44px;border-radius:50%;padding:0;font-size:16px;line-height:1">\u21C5</button>
     </div>
     <section class="swap-panel"><label class="flabel" for="toC">You receive \xB7 network</label>
     <div class="row2"><select id="toC" style="flex:1.2">${u.map(T=>`<option value="${T.value}"${s&&T.value==="X1"?" selected":""}>${T.label}</option>`).join("")}</select>
