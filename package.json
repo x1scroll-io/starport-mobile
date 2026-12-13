@@ -10,7 +10,7 @@
     "apk": "npm run sync && cd android && ./gradlew assembleDebug",
     "bundle:wc": "esbuild scripts/wc/walletconnect.js --bundle --format=iife --platform=browser --target=es2020 --define:global=globalThis --outfile=www/starport-mobile-walletconnect.js --log-level=warning",
     "test:wc": "node test/wc-harness.mjs",
-    "test:unit": "node --test test/security-modal-sequencing.test.mjs",
+    "test:unit": "node --test test/security-modal-sequencing.test.mjs test/biometric-capability.test.mjs",
     "wc:verify": "bash run-wc-verify.sh"
   },
   "dependencies": {
