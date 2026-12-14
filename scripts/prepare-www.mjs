@@ -45,6 +45,17 @@ for (const a of ZCASH_ARTIFACTS) rmSync(path.join(WWW, a), { recursive: true, fo
 cpSync(path.join(here, 'shim.js'), path.join(WWW, 'starport-mobile-shim.js'));
 cpSync(path.join(here, 'security.js'), path.join(WWW, 'starport-mobile-security.js'));
 
+// Dec 14 screen pass: mobile UX helper, upgrade layer, build-time config, and
+// the bundled QR decoder (jsQR, Apache-2.0) for in-page camera scanning.
+cpSync(path.join(here, 'mobile-ux.js'), path.join(WWW, 'mobile-ux.js'));
+cpSync(path.join(here, 'mobile-ux.css'), path.join(WWW, 'mobile-ux.css'));
+cpSync(path.join(here, 'starport-upgrades.js'), path.join(WWW, 'starport-upgrades.js'));
+cpSync(path.join(here, 'starport-upgrades.css'), path.join(WWW, 'starport-upgrades.css'));
+cpSync(path.join(here, 'starport-config.js'), path.join(WWW, 'starport-config.js'));
+mkdirSync(path.join(WWW, 'vendor'), { recursive: true });
+cpSync(path.join(here, 'vendor', 'jsQR.js'), path.join(WWW, 'vendor', 'jsQR.js'));
+cpSync(path.join(here, 'vendor', 'jsQR-LICENSE.txt'), path.join(WWW, 'vendor', 'jsQR-LICENSE.txt'));
+
 const mobileCss = `/* Starport mobile overrides (added by prepare-www.mjs) */
 html, body { width: 100% !important; max-width: 100% !important; }
 body {
@@ -67,7 +78,10 @@ html = html.replace(
   '<meta name="viewport" content="width=device-width,initial-scale=1" />',
   '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no" />',
 );
-html = html.replace('</head>', '<link rel="stylesheet" href="mobile.css" /></head>');
+html = html.replace(
+  '</head>',
+  '<link rel="stylesheet" href="mobile.css" /><link rel="stylesheet" href="mobile-ux.css" /><link rel="stylesheet" href="starport-upgrades.css" /></head>',
+);
 
 const manifestScript = `<script>window.__STARPORT_MANIFEST__ = ${JSON.stringify(manifest)};</script>`;
 html = html.replace(
@@ -81,7 +95,7 @@ html = html.replace(
 // walletconnect.js is the WalletConnect v2 wallet-side module (bundled below).
 html = html.replace(
   '</body>',
-  `  <script src="background.js"></script>\n  <script src="starport-mobile-walletconnect.js"></script>\n  <script src="dapp-browser.js"></script>\n</body>`,
+  `  <script src="background.js"></script>\n  <script src="starport-config.js"></script>\n  <script src="starport-mobile-walletconnect.js"></script>\n  <script src="dapp-browser.js"></script>\n  <script src="mobile-ux.js"></script>\n  <script src="starport-upgrades.js"></script>\n</body>`,
 );
 
 // in-app dApp browser: page shim + wallet-side router (see docs/BROWSER-SPEC.md)
@@ -118,7 +132,7 @@ execFileSync(ESBUILD, [
 ], { stdio: 'inherit' });
 
 // --- 4. sanity: the pieces we depend on are present -------------------------
-const required = ['index.html', 'popup.js', 'brandMotion.js', 'walletCinema.js', 'background.js', 'approval.html', 'approval.js', 'starport-mobile-shim.js', 'starport-mobile-security.js', 'starport-mobile-walletconnect.js', 'dapp-browser.js', 'wallet-core.wasm', 'cardano_serialization_lib_bg.wasm', 'orbital.css', 'assets/starport-mark.svg'];
+const required = ['index.html', 'popup.js', 'brandMotion.js', 'walletCinema.js', 'background.js', 'approval.html', 'approval.js', 'starport-mobile-shim.js', 'starport-mobile-security.js', 'starport-mobile-walletconnect.js', 'dapp-browser.js', 'wallet-core.wasm', 'cardano_serialization_lib_bg.wasm', 'orbital.css', 'assets/starport-mark.svg', 'mobile-ux.js', 'mobile-ux.css', 'starport-upgrades.js', 'starport-upgrades.css', 'starport-config.js', 'vendor/jsQR.js'];
 const missing = required.filter((f) => !existsSync(path.join(WWW, f)));
 if (missing.length) {
   console.error('prepare-www: missing required files:', missing.join(', '));

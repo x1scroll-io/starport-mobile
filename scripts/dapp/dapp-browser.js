@@ -32,6 +32,8 @@
   var MAX_RECENTS = 6;
   var GRANTS_KEY = 'starport_origin_grants';
   var CHAIN_STATE_KEY = 'starport_chain_state';
+  var ACTIVE_ACCOUNT_KEY = 'starport_active_account';
+  var ACCOUNTS_KEY = 'starport_accounts';
   var CHAINS = ['evm', 'solana', 'cardano', 'xrp'];
   // Curated sites, organised into intent sections. Hosts only — every entry
   // opens https://. `chain` is the tag shown on the card and matched by search.
@@ -86,10 +88,27 @@
   // tabs: [{ id, url, origin }] exactly as the native side reports them.
   var state = { open: false, visible: false, activeId: 0, tabs: [], hiddenForApproval: false };
 
+  var registeredPlugin = null;
   function plugin() {
     try {
-      return (globalThis.Capacitor && globalThis.Capacitor.Plugins && globalThis.Capacitor.Plugins.DappBrowser) || null;
+      var C = globalThis.Capacitor;
+      if (!C) return null;
+      if (C.Plugins && C.Plugins.DappBrowser) return C.Plugins.DappBrowser;
+      // iOS registers the browser as an app-local plugin; reach it through
+      // registerPlugin when it is not pre-listed in Capacitor.Plugins.
+      if (!registeredPlugin && typeof C.isPluginAvailable === 'function' && C.isPluginAvailable('DappBrowser') &&
+          typeof C.registerPlugin === 'function') {
+        registeredPlugin = C.registerPlugin('DappBrowser');
+      }
+      return registeredPlugin;
     } catch (e) { return null; }
+  }
+  function isIOS() {
+    try {
+      var C = globalThis.Capacitor;
+      if (C && typeof C.getPlatform === 'function') return C.getPlatform() === 'ios';
+    } catch (e) {}
+    return /iPhone|iPad|iPod/.test(navigator.userAgent || '');
   }
 
   // ------------------------------------------------------------ page relay
@@ -181,7 +200,23 @@
 
   // ------------------------------------------------------ connection chip
   // Whether the site on screen can see the wallet, and on which network.
+  // Name of the account that sites see (the wallet's active account).
+  async function activeAccountName() {
+    try {
+      var got = await chrome.storage.local.get([ACTIVE_ACCOUNT_KEY, ACCOUNTS_KEY]);
+      var list = got[ACCOUNTS_KEY] || [];
+      var id = got[ACTIVE_ACCOUNT_KEY];
+      var a = list.filter(function (x) { return x && x.id === id; })[0] || list[0];
+      return a && a.name ? String(a.name) : 'Main';
+    } catch (e) { return ''; }
+  }
   async function connectionLabel() {
+    var name = await activeAccountName();
+    var base = await siteConnectionLabel();
+    if (!name) return base;
+    return name + (isIOS() ? ' \u25BE' : '') + ' \u00B7 ' + base;
+  }
+  async function siteConnectionLabel() {
     var t = activeTab();
     var origin = t && t.origin;
     if (!origin) return 'Not connected';
@@ -374,7 +409,7 @@
     var url = normalizeUrl(input);
     var host = hostOf(url);
     var p = plugin();
-    if (!p) throw new Error('The browser is only available in the Starport Android app.');
+    if (!p) return openExternally(url, host);
     // Unknown domains get one plain, calm line before they load — nothing
     // scary for the sites Starport already knows.
     if (!isKnownHost(host)) {
@@ -386,10 +421,24 @@
     var typed = sheet && sheet.querySelector('#sbr-url');
     if (typed) typed.value = '';
     closeSheet();
-    if (res && res.bridge === false) {
+    if (res && res.bridge === false && !isIOS()) {
       toast('Update "Android System WebView" in the Play Store to connect Starport to sites.');
     }
     return res;
+  }
+  // Fallback for a build without the native browser: the site opens in the
+  // phone's own browser rather than dead-ending with an error.
+  function openExternally(url, host) {
+    var where = isIOS() ? 'Safari' : 'your phone\u2019s browser';
+    return confirmPlain(host + ' will open in ' + where + '. This build has no in-app browser, so Starport can\u2019t connect to the site there.', 'Open')
+      .then(function (ok) {
+        if (!ok) return { opened: false, cancelled: true };
+        var w = null;
+        try { w = globalThis.open(url, '_blank', 'noopener'); } catch (e) {}
+        if (!w) { try { globalThis.location.assign(url); } catch (e2) {} }
+        closeSheet();
+        return { opened: true, external: true };
+      });
   }
   // Back to an open tab (the active one when no id is given).
   async function resume(tabId) {
@@ -467,7 +516,16 @@
     // Browser scrolled the page to the bottom instead of opening a screen.
     const NO_FAB = true;
     if (fab || !document.body) return;
+    injectStyles();
+    mountedUi = true;
+    mountUiParts(NO_FAB);
+  }
+  var mountedUi = false, stylesIn = false;
+  function injectStyles() {
+    if (stylesIn || !document.head) return;
+    stylesIn = true;
     var style = document.createElement('style');
+    style.id = 'starport-br-style';
     style.textContent = [
       '#starport-br-fab{position:fixed;right:10px;top:calc(92px + env(safe-area-inset-top));z-index:2147483000;',
       'background:rgba(20,27,60,.92);color:#E8EAF6;border:1px solid rgba(140,158,255,.45);border-radius:999px;',
@@ -520,6 +578,8 @@
       '#starport-br-sheet .rchip:active{background:#1A2350}',
       // sections — compact rows
       '#starport-br-sheet .section{margin-top:16px}',
+      '#starport-br-sheet .sbr-acct{margin-top:4px}',
+      '#starport-br-sheet .sbr-acct-switch{flex:none;font:600 13px/1 system-ui;color:#8C9EFF;padding:8px 10px;border:1px solid #2A3566;border-radius:999px}',
       '#starport-br-sheet .section-label{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;',
       'color:#8C9EFF;margin:0 2px 8px}',
       '#starport-br-sheet .row{display:flex;align-items:center;gap:12px;width:100%;height:56px;padding:0 2px;',
@@ -557,9 +617,28 @@
       '#starport-br-risk .risk-actions{display:flex;gap:8px}',
       '#starport-br-risk .risk-actions button{flex:1;font:600 13px system-ui;border:none;border-radius:8px;padding:11px;cursor:pointer}',
       '#starport-br-risk .primary{background:#3D5AFE;color:#fff}',
-      '#starport-br-risk .ghost{background:#141B3C;color:#E8EAF6;border:1px solid #2A3160}'
+      '#starport-br-risk .ghost{background:#141B3C;color:#E8EAF6;border:1px solid #2A3160}',
+      // full-screen page: own top bar, background never scrolls behind it
+      'html.sbr-lock,html.sbr-lock body{overflow:hidden!important;overscroll-behavior:none}',
+      '#starport-br-sheet{overscroll-behavior:contain;padding-top:0!important}',
+      '#starport-br-sheet .head{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;',
+      'min-height:calc(52px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top);margin:0 -16px 12px;padding-left:6px;padding-right:6px;',
+      'background:#0B1026;border-bottom:1px solid #1C2350}',
+      '#starport-br-sheet .head h2{text-align:center;font:700 17px/1.2 system-ui;margin:0}',
+      '#starport-br-sheet .head .back{width:44px;height:44px;border-radius:10px;color:#E8EAF6;display:flex;align-items:center;justify-content:center}',
+      '#starport-br-sheet .head .back:active{background:#141B3C}',
+      '#starport-br-sheet .head .back svg{width:22px;height:22px}',
+      '#starport-br-sheet .head .close{margin-right:0}',
+      '#starport-br-sheet .addr-box input{font-size:16px}',   // 16px stops iOS zooming the page on focus
+      '#starport-br-sheet .row,#starport-br-sheet .goto,#starport-br-sheet .rchip{-webkit-tap-highlight-color:transparent}',
+      '#starport-br-sheet .tabs-count{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin-left:6px;',
+      'border-radius:9px;background:#3D5AFE;color:#fff;font:700 11px/1 system-ui;vertical-align:2px}',
+      '#starport-br-risk .risk-box{max-width:360px}',
+      '#starport-br-risk .risk-actions button{min-height:46px}'
     ].join('');
     document.head.appendChild(style);
+  }
+  function mountUiParts(NO_FAB) {
 
     if (!NO_FAB) {
       fab = el('button', { id: 'starport-br-fab', type: 'button' });
@@ -639,15 +718,104 @@
     }
   }
 
+  // ------------------------------------------------------ account switcher
+  // Sites only see the wallet's active account. Switching here runs the
+  // wallet's own switch (same password prompt as Settings > Wallets); the
+  // background then tells connected sites through accountsChanged.
+  var acctOpen = false;
+  function acctApi() { return globalThis.__starportAccounts || null; }
+  function openAccounts() { acctOpen = true; openSheet(); }
+  async function switchAccount(id, name) {
+    var api = acctApi();
+    if (!api) { toast('Open the wallet once, then try again.'); return; }
+    var back = state.open && state.tabs.length ? (state.activeId || state.tabs[0].id) : 0;
+    acctOpen = false;
+    closeSheet();
+    var ok = false;
+    try { ok = await api.switchTo(id); } catch (e) { ok = false; }
+    pushConnection();
+    if (ok && back) {
+      try { await resume(back); } catch (e) {}
+      toast('Sites now see ' + name);
+    } else if (!ok) {
+      openSheet();
+    }
+  }
+  async function accountSection() {
+    var sec = el('div', { 'class': 'section sbr-acct' });
+    sec.appendChild(el('div', { 'class': 'section-label' }, 'Account sites see'));
+    var api = acctApi();
+    var info = null;
+    try { info = api ? await api.list() : null; } catch (e) { info = null; }
+    var accounts = info && info.accounts ? info.accounts : [];
+    var active = accounts.filter(function (a) { return a.id === info.active; })[0] || accounts[0];
+    if (!active) {
+      sec.appendChild(el('div', { 'class': 'row-meta' }, 'Unlock the wallet to switch accounts.'));
+      return sec;
+    }
+    if (!acctOpen) {
+      var cur = el('button', { 'class': 'row on', type: 'button', 'aria-expanded': 'false' });
+      cur.appendChild(el('span', { 'class': 'mark' }, (active.name.charAt(0) || '?').toUpperCase()));
+      var cb = el('span', { 'class': 'row-body' });
+      cb.appendChild(el('span', { 'class': 'row-name' }, active.name));
+      var cm = el('span', { 'class': 'row-meta' });
+      cm.appendChild(el('span', { 'class': 'chain' }, 'Active'));
+      cb.appendChild(cm);
+      cur.appendChild(cb);
+      if (accounts.length > 1) cur.appendChild(el('span', { 'class': 'sbr-acct-switch' }, 'Switch'));
+      cur.onclick = function () { if (accounts.length > 1) { acctOpen = true; renderSheet(); } };
+      sec.appendChild(cur);
+      return sec;
+    }
+    accounts.forEach(function (a) {
+      var isOn = a.id === active.id;
+      var r = el('button', { 'class': 'row' + (isOn ? ' on' : ''), type: 'button', 'aria-pressed': isOn ? 'true' : 'false' });
+      r.appendChild(el('span', { 'class': 'mark' }, (a.name.charAt(0) || '?').toUpperCase()));
+      var b = el('span', { 'class': 'row-body' });
+      b.appendChild(el('span', { 'class': 'row-name' }, a.name));
+      var m = el('span', { 'class': 'row-meta' });
+      m.appendChild(el('span', { 'class': 'chain' }, isOn ? 'Active' : (a.kind === 'watch' || a.viewOnly ? 'Read-only' : 'Tap to switch')));
+      b.appendChild(m);
+      r.appendChild(b);
+      r.onclick = function () {
+        if (isOn) { acctOpen = false; if (state.open && state.tabs.length) resume(state.activeId || state.tabs[0].id); else renderSheet(); return; }
+        switchAccount(a.id, a.name);
+      };
+      sec.appendChild(r);
+    });
+    return sec;
+  }
+
   function openSheet() {
+    injectStyles();
     if (!sheet) {
-      sheet = el('div', { id: 'starport-br-sheet' });
+      sheet = el('div', { id: 'starport-br-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Browser' });
       document.body.appendChild(sheet);
     }
     sheet.style.display = 'flex';
+    sheet.scrollTop = 0;
+    document.documentElement.classList.add('sbr-lock');
     renderSheet();
   }
-  function closeSheet() { if (sheet) sheet.style.display = 'none'; }
+  function closeSheet() {
+    acctOpen = false;
+    if (sheet) sheet.style.display = 'none';
+    document.documentElement.classList.remove('sbr-lock');
+  }
+  function sheetOpen() { return !!(sheet && sheet.style.display !== 'none'); }
+  // Wallet's globe button: straight back to the open tab, like other wallets;
+  // the launcher when nothing is open.
+  function openUI() {
+    if (state.open && state.tabs.length && plugin()) return resume(state.activeId || state.tabs[0].id);
+    openSheet();
+  }
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Escape') return;
+    if (document.getElementById('starport-br-risk')) return;      // the risk dialog handles itself
+    if (!sheetOpen()) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    closeSheet();
+  }, true);
 
   var renderSeq = 0;
   function matchItem(it, q) {
@@ -692,11 +860,21 @@
 
     // Header — one compact title row.
     var head = el('div', { 'class': 'head' });
-    head.appendChild(el('h2', null, 'Browser'));
-    var done = el('button', { 'class': 'close', type: 'button', 'aria-label': 'Close' }, '\u00D7');
-    done.onclick = closeSheet;
-    head.appendChild(done);
+    var back = elHtml('button', { 'class': 'back', type: 'button', 'aria-label': 'Back to wallet' },
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>');
+    back.onclick = closeSheet;
+    head.appendChild(back);
+    var title = el('h2', null, 'Browser');
+    if (state.open && state.tabs.length) title.appendChild(el('span', { 'class': 'tabs-count', 'aria-label': state.tabs.length + ' open tabs' }, String(state.tabs.length)));
+    head.appendChild(title);
+    head.appendChild(el('span', { 'aria-hidden': 'true' }));
     sheet.appendChild(head);
+
+    // Which account connected sites see, with a one-tap switch.
+    var acctSec = await accountSection();
+    if (seq !== renderSeq || sheet.style.display === 'none') return;
+    sheet.appendChild(acctSec);
+    if (acctOpen) { try { acctSec.scrollIntoView({ block: 'start' }); } catch (e) {} }
 
     // Open tabs (only while the browser has tabs).
     if (state.open && state.tabs.length) {
@@ -738,7 +916,9 @@
     sheet.appendChild(form);
 
     // Single caption line, truncated.
-    sheet.appendChild(el('div', { 'class': 'caption' }, 'Open a crypto site with Starport connected.'));
+    sheet.appendChild(el('div', { 'class': 'caption' }, plugin()
+      ? 'Open a crypto site with Starport connected.'
+      : 'Sites open in ' + (isIOS() ? 'Safari' : 'your browser') + ' on this build.'));
 
     var err = el('div', { 'class': 'err', id: 'sbr-err' });
     sheet.appendChild(err);
@@ -802,6 +982,26 @@
     }
   }
 
+  function confirmPlain(text, okLabel) {
+    injectStyles();
+    return new Promise(function (resolve) {
+      var ov = el('div', { id: 'starport-br-risk', role: 'dialog', 'aria-modal': 'true' });
+      var box = el('div', { 'class': 'risk-box' });
+      box.appendChild(el('p', { 'class': 'risk-msg' }, text));
+      var actions = el('div', { 'class': 'risk-actions' });
+      var cancel = el('button', { 'class': 'ghost', type: 'button' }, 'Cancel');
+      var cont = el('button', { 'class': 'primary', type: 'button' }, okLabel || 'Continue');
+      var done = false;
+      function finish(v) { if (done) return; done = true; if (ov.parentNode) ov.parentNode.removeChild(ov); resolve(v); }
+      cancel.onclick = function () { finish(false); };
+      cont.onclick = function () { finish(true); };
+      ov.onclick = function (e) { if (e.target === ov) finish(false); };
+      actions.appendChild(cancel); actions.appendChild(cont);
+      box.appendChild(actions);
+      ov.appendChild(box);
+      document.body.appendChild(ov);
+    });
+  }
   // One calm line before an unknown domain loads. Known sites skip this.
   function confirmUnknownHost(host) {
     return new Promise(function (resolve) {
@@ -835,12 +1035,14 @@
   var booted = false;
   function boot() {
     if (booted) return;
+    injectStyles();
     var p = plugin();
-    if (!p || typeof p.addListener !== 'function') return;   // not the Android shell
+    if (!p || typeof p.addListener !== 'function') return;   // no native browser in this build
     booted = true;
     p.addListener('rpc', onRpc);
     p.addListener('state', onState);
     p.addListener('launcher', function () { openSheet(); });   // "+" in the browser
+    p.addListener('account', function () { openAccounts(); }); // address pill (iOS)
     hookApprovalWindows();
     mountUi();
     pushKnownHosts();
@@ -848,7 +1050,10 @@
     // active SVM network changes.
     if (chrome.storage && chrome.storage.onChanged && chrome.storage.onChanged.addListener) {
       chrome.storage.onChanged.addListener(function (changes, area) {
-        if (area === 'local' && (changes[GRANTS_KEY] || changes[CHAIN_STATE_KEY])) pushConnection();
+        if (area === 'local' && (changes[GRANTS_KEY] || changes[CHAIN_STATE_KEY] || changes[ACTIVE_ACCOUNT_KEY] || changes[ACCOUNTS_KEY])) {
+          pushConnection();
+          if (sheetOpen()) renderSheet();
+        }
       });
     }
     // Re-sync after a WebView reload while a native session is still open.
@@ -862,7 +1067,7 @@
   function hideAll() {
     try { if (dock) dock.style.display = 'none'; } catch (e) {}
     try { if (fab) fab.style.display = 'none'; } catch (e) {}
-    try { if (sheet) sheet.style.display = 'none'; } catch (e) {}
+    try { closeSheet(); } catch (e) {}
     try {
       var p = plugin();
       if (p && p.close) p.close().catch(function () {});
@@ -870,7 +1075,7 @@
   }
 
   globalThis.__StarportBrowser = {
-    open: open, resume: resume, closeTab: closeTab, close: close, openUI: openSheet, closeUI: closeSheet, hideAll: hideAll,
+    open: open, resume: resume, closeTab: closeTab, close: close, openUI: openUI, openLauncher: openSheet, openAccounts: openAccounts, closeUI: closeSheet, isOpen: sheetOpen, hideAll: hideAll,
     normalizeUrl: normalizeUrl, providerScript: providerScript, state: state, _onRpc: onRpc
   };
   // Name used by the 0.1.0 handoff.
