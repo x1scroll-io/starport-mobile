@@ -19,6 +19,7 @@
 		5A7B0C012FF1000100A1B2C3 /* DappBrowserPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7B0C002FF1000100A1B2C3 /* DappBrowserPlugin.swift */; };
 		5A7B0C032FF1000100A1B2C3 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7B0C022FF1000100A1B2C3 /* MainViewController.swift */; };
 		5A7B0C052FF1000100A1B2C3 /* QRScannerPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7B0C042FF1000100A1B2C3 /* QRScannerPlugin.swift */; };
+		5A7B0C072FF1000100A1B2C3 /* SecureVaultPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7B0C062FF1000100A1B2C3 /* SecureVaultPlugin.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -35,6 +36,7 @@
 		5A7B0C002FF1000100A1B2C3 /* DappBrowserPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DappBrowserPlugin.swift; sourceTree = "<group>"; };
 		5A7B0C022FF1000100A1B2C3 /* MainViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
 		5A7B0C042FF1000100A1B2C3 /* QRScannerPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRScannerPlugin.swift; sourceTree = "<group>"; };
+		5A7B0C062FF1000100A1B2C3 /* SecureVaultPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecureVaultPlugin.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
@@ -74,6 +76,7 @@
 				5A7B0C022FF1000100A1B2C3 /* MainViewController.swift */,
 				5A7B0C002FF1000100A1B2C3 /* DappBrowserPlugin.swift */,
 				5A7B0C042FF1000100A1B2C3 /* QRScannerPlugin.swift */,
+				5A7B0C062FF1000100A1B2C3 /* SecureVaultPlugin.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -172,6 +175,7 @@
 				5A7B0C032FF1000100A1B2C3 /* MainViewController.swift in Sources */,
 				5A7B0C012FF1000100A1B2C3 /* DappBrowserPlugin.swift in Sources */,
 				5A7B0C052FF1000100A1B2C3 /* QRScannerPlugin.swift in Sources */,
+				5A7B0C072FF1000100A1B2C3 /* SecureVaultPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
