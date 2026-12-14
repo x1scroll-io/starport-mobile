@@ -23,6 +23,11 @@
   window.__spUpgradesLoaded = true;
 
   var STORE = (window.chrome && chrome.storage && chrome.storage.local) || null;
+  /* Chrome extension popup: no camera prompt in an action popup, no touch pull,
+     and sites connect through the injected provider, so the scanner,
+     WalletConnect button and pull-to-refresh stay off there. The passphrase
+     move prompt, empty states and Receive button work everywhere. */
+  var EXT = !window.Capacitor && location.protocol === "chrome-extension:";
   function sget(keys) { return STORE ? STORE.get(keys).catch(function () { return {}; }) : Promise.resolve({}); }
   function sset(obj) { return STORE ? STORE.set(obj).catch(function () {}) : Promise.resolve(); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -399,15 +404,14 @@
     if (scheduled) return; scheduled = true;
     requestAnimationFrame(function () {
       scheduled = false;
-      enhanceSend();
-      enhanceHomeHeader();
+      if (!EXT) { enhanceSend(); enhanceHomeHeader(); }
       if (document.querySelector(".acctbar") && !document.getElementById("sp-mv-banner")) renderMoveBanner();
       renderSwitchedNote();
     });
   }
   function boot() {
     new MutationObserver(onDom).observe(document.body, { childList: true, subtree: true });
-    initPullToRefresh();
+    if (!EXT) initPullToRefresh();
     onDom();
     window.addEventListener("starport:pp-move", function () { var b = document.getElementById("sp-mv-banner"); b && b.remove(); renderMoveBanner(); });
   }
