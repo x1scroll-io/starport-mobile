@@ -37,26 +37,22 @@
   // starport_lock_minutes) governs this. It used to be a hardcoded 5 minutes,
   // so a wallet set to 15 still locked itself after five. Default stays 15.
   var IDLE_LOCK_MS = 15 * 60 * 1000;
+  // Reads Settings > Auto-lock and applies it to the idle timer. Called once
+  // at start (below, after resetIdle exists) and again whenever the setting
+  // changes. The shim's storage.local.get answers with a Promise only.
   function refreshIdleLock() {
     try {
       var s = storage();
-      if (s && s.local && s.local.get) {
-        s.local.get('starport_lock_minutes', function (r) {
-          var m = r && r['starport_lock_minutes'];
-          if (typeof m === 'number' && m >= 1 && m <= 60) {
-            IDLE_LOCK_MS = m * 60 * 1000;
-            refreshIdleLock();
-  resetIdle();
-  // Re-read when the user changes Auto-lock in Settings.
-  try {
-    var ch = (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged);
-    if (ch) ch.addListener(function (changes, area) {
-      if (area === 'local' && changes && changes['starport_lock_minutes']) refreshIdleLock();
-    });
-  } catch (e) {}
-          }
-        });
-      }
+      if (!s || !s.local || !s.local.get) return;
+      Promise.resolve(s.local.get('starport_lock_minutes')).then(function (r) {
+        var m = r && r['starport_lock_minutes'];
+        var ms = (typeof m === 'number' && m >= 1 && m <= 60) ? m * 60 * 1000 : 15 * 60 * 1000;
+        if (ms !== IDLE_LOCK_MS) {
+          IDLE_LOCK_MS = ms;
+          log('auto-lock set to ' + Math.round(ms / 60000) + ' minutes');
+          resetIdle();
+        }
+      }).catch(function () {});
     } catch (e) {}
   }
   var BACKGROUND_GRACE_MS = 1000;            // grace after backgrounding before lock
@@ -168,6 +164,14 @@
     }, { passive: true, capture: true });
   });
   resetIdle();
+  // Apply the user's Auto-lock setting now, and again whenever it changes.
+  refreshIdleLock();
+  try {
+    var lockCh = (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged);
+    if (lockCh) lockCh.addListener(function (changes, area) {
+      if (area === 'local' && changes && changes['starport_lock_minutes']) refreshIdleLock();
+    });
+  } catch (e) {}
 
   // Background → lock after a short grace. The native side reports how long we
   // were actually away (bgDeadline is not trusted across a frozen WebView).
