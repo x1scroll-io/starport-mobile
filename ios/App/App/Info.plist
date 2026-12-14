@@ -24,6 +24,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Starport uses the camera only to scan QR codes for addresses and WalletConnect. Nothing is recorded or sent.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Unlock Starport with Face ID</string>
 	<key>UIApplicationSceneManifest</key>
