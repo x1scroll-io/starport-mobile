@@ -21,6 +21,10 @@ workflows:
           PP_DIR="$HOME/Library/MobileDevice/Provisioning Profiles"
           mkdir -p "$PP_DIR"
           echo "$PROVISIONING_PROFILE_BASE64" | base64 --decode > "$PP_DIR/starport.mobileprovision"
+      - name: Install dependencies
+        script: |
+          npm ci
+          npx cap sync ios
       - name: Build ipa
         script: |
           cd ios/App
