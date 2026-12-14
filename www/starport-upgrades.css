@@ -1,0 +1,80 @@
+/* starport-upgrades.css — Dec 14 2026 "to a 10" pass. Styles for starport-upgrades.js
+   and the skeleton / empty / 24h-change markup in popup.js. */
+
+/* Skeleton loading (replaces plain "Loading…") */
+.sp-skel { display: grid; gap: 10px; padding: 12px 2px; }
+.sp-skel i { display: block; height: 54px; border-radius: 14px;
+  background: linear-gradient(90deg, rgba(255,255,255,.05) 0%, rgba(255,255,255,.11) 45%, rgba(255,255,255,.05) 90%);
+  background-size: 220% 100%; animation: sp-shimmer 1.3s ease-in-out infinite; }
+.sp-skel i:nth-child(2) { opacity: .8; } .sp-skel i:nth-child(3) { opacity: .6; width: 82%; }
+@keyframes sp-shimmer { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+@media (prefers-reduced-motion: reduce) { .sp-skel i { animation: none; } }
+
+/* Empty states */
+.sp-empty { text-align: center; padding: 34px 18px 26px; color: inherit; }
+.sp-empty-ic { font-size: 30px; line-height: 1; margin-bottom: 12px; color: #53d6ed; opacity: .9; }
+.sp-empty-t { font-weight: 700; font-size: 17px; margin-bottom: 6px; }
+.sp-empty-s { font-size: 14px; opacity: .72; max-width: 300px; margin: 0 auto; line-height: 1.45; }
+.sp-empty-b { margin-top: 16px; min-height: 44px; padding: 0 22px; border-radius: 22px; border: 0;
+  background: #53d6ed; color: #06151c; font-weight: 700; font-size: 15px; }
+
+/* 24h change */
+.sp-chg { font-size: .92em; font-weight: 600; white-space: nowrap; }
+.sp-chg.up, .sp-chg-total.up { color: #4fd18b; }
+.sp-chg.down, .sp-chg-total.down { color: #ff7a7a; }
+.sp-chg-total { display: block; font-size: 13px; font-weight: 600; letter-spacing: 0; margin-top: 4px; }
+
+/* Scan button beside Paste */
+.send-to .sp-scanbtn { margin-left: 6px; }
+
+/* Full-screen camera scanner (web fallback) */
+.sp-scan { position: fixed; inset: 0; z-index: 2147483600; background: #000; color: #fff;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.sp-scan video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sp-scan-title { position: absolute; top: calc(20px + env(safe-area-inset-top)); left: 16px; right: 16px; text-align: center; font-weight: 600; font-size: 17px; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+.sp-scan-frame { position: relative; width: 68vmin; height: 68vmin; border: 3px solid #53d6ed; border-radius: 18px; box-shadow: 0 0 0 100vmax rgba(0,0,0,.35); }
+.sp-scan-hint { position: relative; margin-top: 18px; font-size: 14px; opacity: .85; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+.sp-scan-cancel { position: absolute; bottom: calc(24px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+  min-width: 140px; min-height: 44px; border-radius: 22px; border: 0; background: rgba(0,0,0,.6); color: #fff; font-weight: 600; font-size: 16px; }
+
+/* Pull to refresh */
+.sp-ptr { position: fixed; top: calc(6px + env(safe-area-inset-top)); left: 50%; transform: translate(-50%,-60px); z-index: 2147483000;
+  display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 18px; background: #141b3c; color: #e8eaf6;
+  font-size: 13px; box-shadow: 0 6px 18px rgba(0,0,0,.35); opacity: 0; transition: opacity .15s; pointer-events: none; }
+.sp-ptr.show { opacity: 1; }
+.sp-ptr-spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(83,214,237,.35); border-top-color: #53d6ed; }
+.sp-ptr.busy .sp-ptr-spin { animation: sp-spin .8s linear infinite; }
+@keyframes sp-spin { to { transform: rotate(360deg); } }
+
+/* Toast */
+.sp-toast { position: fixed; left: 50%; bottom: calc(110px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  z-index: 2147483601; max-width: calc(100vw - 32px); padding: 11px 16px; border-radius: 14px; background: #141b3c; color: #e8eaf6;
+  border: 1px solid #2a3160; font-size: 14px; line-height: 1.35; box-shadow: 0 8px 22px rgba(0,0,0,.4); transition: opacity .4s; }
+.sp-toast.out { opacity: 0; }
+
+/* Banners and sheets (passphrase standard prompt) */
+.sp-banner { display: flex; flex-direction: column; gap: 3px; width: 100%; text-align: left; margin: 10px 0 4px; padding: 12px 14px;
+  border-radius: 14px; font-size: 13px; line-height: 1.4; color: inherit; }
+.sp-banner strong { font-size: 14px; }
+.sp-banner.warn { background: rgba(255,183,77,.12); border: 1px solid rgba(255,183,77,.45); }
+.sp-banner.ok { background: rgba(79,209,139,.10); border: 1px solid rgba(79,209,139,.35); }
+.sp-banner a { color: #53d6ed; }
+.sp-sheet { position: fixed; inset: 0; z-index: 2147483500; background: rgba(5,8,22,.72); display: flex; align-items: flex-end; justify-content: center; }
+.sp-sheet-card { width: 100%; max-width: 560px; max-height: calc(100dvh - env(safe-area-inset-top) - 24px); overflow-y: auto;
+  background: #0b1026; color: #e8eaf6; border-radius: 20px 20px 0 0; border: 1px solid #2a3160; border-bottom: 0;
+  padding: 20px 18px calc(18px + env(safe-area-inset-bottom)); }
+.sp-sheet-card h2 { font-size: 19px; margin: 0 0 10px; }
+.sp-sheet-card p { font-size: 14px; line-height: 1.5; opacity: .88; margin: 0 0 10px; }
+.sp-mv-list { margin: 12px 0; display: grid; gap: 10px; }
+.sp-mv-row { background: #141b3c; border: 1px solid #2a3160; border-radius: 12px; padding: 10px 12px; }
+.sp-mv-chain { font-weight: 700; font-size: 14px; margin-bottom: 6px; }
+.sp-mv-line { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-top: 4px; }
+.sp-mv-line code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+.sp-mv-tag { flex: 0 0 64px; font-size: 11px; text-transform: uppercase; letter-spacing: .6px; opacity: .65; }
+.sp-mv-tag.std { color: #4fd18b; opacity: 1; }
+.sp-mv-copy { min-height: 32px; padding: 0 12px; border-radius: 10px; border: 1px solid #385464; background: #142433; color: #e8f2f8; font-size: 13px; }
+.sp-mv-note { font-size: 13px !important; color: #ffb74d; }
+.sp-sheet-actions { display: flex; gap: 10px; margin-top: 14px; }
+.sp-btn { flex: 1; min-height: 48px; border-radius: 12px; font-weight: 700; font-size: 15px; }
+.sp-btn.primary { border: 0; background: #53d6ed; color: #06151c; }
+.sp-btn.ghost { border: 1px solid #385464; background: #142433; color: #e8f2f8; }

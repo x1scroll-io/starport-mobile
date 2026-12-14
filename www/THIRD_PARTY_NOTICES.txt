@@ -7151,3 +7151,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
+
+--------------------------------------------------------------------------------
+jsQR 1.4.0 (vendor/jsQR.js) — QR decoding for the web-camera fallback scanner
+Copyright 2017 Cozmo
+Licensed under the Apache License, Version 2.0. Full text: vendor/jsQR-LICENSE.txt

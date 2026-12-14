@@ -21776,6 +21776,7 @@ ${e2.length}`, n4 = new TextEncoder().encode(t + e2);
   #starport-wc-sheet .ok{color:#A5D6A7;font-size:12px;margin-top:8px}
   .swc-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#66BB6A;margin-right:6px}`;
     document.head.appendChild(style);
+    WC._uiRefresh = renderSheet;
     const fab = document.createElement("button");
     if (window.__STARPORT_WC_FAB !== true) return;
     fab.id = "starport-wc-fab";
@@ -21806,27 +21807,12 @@ ${e2.length}`, n4 = new TextEncoder().encode(t + e2);
   function renderSheet() {
     if (!sheetEl || sheetEl.style.display === "none") return;
     if (!WC.client) {
+      const pidState = WC.initError ? `<div class="err">WalletConnect could not start: ${escapeHtml(WC.initError)}</div>` : `<div class="meta">WalletConnect is not set up in this build of Starport yet, so dApps can't connect by QR. You can still use the in-app browser.</div>`;
       sheetEl.innerHTML = `
-      <h2>Connect dApp</h2><div class="sub">WalletConnect v2</div>
-      <div class="card">
-        <div class="meta">WalletConnect needs a project ID (from cloud.reown.com). Set <code>starport_wc_project_id</code> in storage or build with <code>STARPORT_WC_PROJECT_ID</code>.</div>
-        <div class="row"><input id="swc-pid" placeholder="projectId" style="flex:1;background:#0B1026;color:inherit;border:1px solid #2A3160;border-radius:8px;padding:10px"></div>
-        <div class="row"><button class="primary" id="swc-save-pid">Save & initialize</button></div>
-        <div id="swc-init-msg"></div>
-      </div>
+      <h2>Connect dApp</h2><div class="sub">WalletConnect</div>
+      <div class="card">${pidState}</div>
       <div class="row"><button class="ghost" id="swc-close">Close</button></div>`;
       sheetEl.querySelector("#swc-close").onclick = closeSheet;
-      sheetEl.querySelector("#swc-save-pid").onclick = async () => {
-        const pid = sheetEl.querySelector("#swc-pid").value.trim();
-        if (!pid) return;
-        await storageLocal().set({ starport_wc_project_id: pid });
-        try {
-          await WC.init(pid);
-          renderSheet();
-        } catch (e2) {
-          sheetEl.querySelector("#swc-init-msg").innerHTML = `<div class="err">${e2.message}</div>`;
-        }
-      };
       return;
     }
     const sessions = WC.sessions();
@@ -21840,15 +21826,30 @@ ${e2.length}`, n4 = new TextEncoder().encode(t + e2);
     </div>`;
     }).join("") || `<div class="card"><div class="meta">No active sessions.</div></div>`;
     sheetEl.innerHTML = `
-    <h2>Connect dApp</h2><div class="sub">Paste a WalletConnect URI from the dApp (QR scanning is a follow-up).</div>
+    <h2>Connect dApp</h2><div class="sub">Scan the WalletConnect QR code on the dApp, or paste its link.</div>
+    <div class="row"><button class="primary" id="swc-scan">Scan QR code</button></div>
     <div class="card">
-      <textarea id="swc-uri" placeholder="wc:...@2?relay-protocol=irn&symKey=..."></textarea>
+      <textarea id="swc-uri" placeholder="Or paste a wc: link"></textarea>
       <div class="row"><button class="primary" id="swc-pair">Pair</button><button class="ghost" id="swc-close">Close</button></div>
       <div id="swc-msg"></div>
     </div>
     <div class="sub" style="margin-top:10px">Active sessions</div>
     ${rows}`;
     sheetEl.querySelector("#swc-close").onclick = closeSheet;
+    const scanBtn = sheetEl.querySelector("#swc-scan");
+    if (scanBtn) scanBtn.onclick = async () => {
+      const msg = sheetEl.querySelector("#swc-msg");
+      try {
+        const scan = globalThis.__StarportScan;
+        if (typeof scan !== "function") throw new Error("Scanning isn't available on this device. Paste the link instead.");
+        const uri = await scan({ title: "Scan WalletConnect QR" });
+        if (!uri) return;
+        await WC.pair(uri);
+        msg.innerHTML = `<div class="ok">Paired. Waiting for the dApp's connection request\u2026</div>`;
+      } catch (e2) {
+        msg.innerHTML = `<div class="err">${escapeHtml(e2.message || String(e2))}</div>`;
+      }
+    };
     sheetEl.querySelector("#swc-pair").onclick = async () => {
       const uri = sheetEl.querySelector("#swc-uri").value;
       const msg = sheetEl.querySelector("#swc-msg");
