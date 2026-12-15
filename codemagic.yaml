@@ -36,6 +36,16 @@ workflows:
             printf 'globalThis.__STARPORT_WC_PROJECT_ID__ = globalThis.__STARPORT_WC_PROJECT_ID__ || %s;\n' "\"$STARPORT_WC_PROJECT_ID\"" > www/starport-config.js
           fi
           npx cap sync ios
+      - name: Force bundle version (diag)
+        script: |
+          echo "COMMIT: $(git rev-parse --short HEAD)"
+          cd ios/App
+          V="$(date -u +%Y%m%d%H%M)"
+          echo "TARGET VERSION: $V"
+          agvtool new-version -all "$V"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $V" App/Info.plist
+          echo "PLIST NOW:"; /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" App/Info.plist
+          echo "PROJECT NOW:"; grep -m1 CURRENT_PROJECT_VERSION App.xcodeproj/project.pbxproj
       - name: Build ipa
         script: |
           cd ios/App
