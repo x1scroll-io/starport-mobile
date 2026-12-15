@@ -28,7 +28,7 @@ workflows:
         script: |
           npm ci
           # Apple requires a strictly increasing CFBundleVersion per upload.
-          (cd ios/App && if [ -n "$BUILD_NUMBER" ]; then agvtool new-version -all "$BUILD_NUMBER" || true; fi)
+          (cd ios/App && agvtool new-version -all "$(date -u +%Y%m%d%H%M)" || true)
           # WalletConnect project ID for this build. Set STARPORT_WC_PROJECT_ID in
           # App settings -> Environment variables (get one free at cloud.reown.com).
           # Left unset, the build ships with WalletConnect switched off and says so.
