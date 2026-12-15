@@ -27,6 +27,8 @@ workflows:
         # node_modules/@capacitor/preferences path does not exist on CI.
         script: |
           npm ci
+          # Apple requires a strictly increasing CFBundleVersion per upload.
+          if [ -n "$BUILD_NUMBER" ]; then agvtool new-version -all "$BUILD_NUMBER" || true; fi
           # WalletConnect project ID for this build. Set STARPORT_WC_PROJECT_ID in
           # App settings -> Environment variables (get one free at cloud.reown.com).
           # Left unset, the build ships with WalletConnect switched off and says so.
