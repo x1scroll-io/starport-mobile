@@ -21,9 +21,20 @@ workflows:
           PP_DIR="$HOME/Library/MobileDevice/Provisioning Profiles"
           mkdir -p "$PP_DIR"
           echo "$PROVISIONING_PROFILE_BASE64" | base64 --decode > "$PP_DIR/starport.mobileprovision"
-      - name: Install dependencies
+      - name: Install JS deps and sync web layer into the iOS app
+        # Without this step the ipa ships whatever sits in ios/App/App/public
+        # (it was 0.1.0.65 while www/ was 0.1.0.80), and Package.swift's
+        # node_modules/@capacitor/preferences path does not exist on CI.
         script: |
           npm ci
+          # Apple requires a strictly increasing CFBundleVersion per upload.
+          (cd ios/App && if [ -n "$BUILD_NUMBER" ]; then agvtool new-version -all "$BUILD_NUMBER" || true; fi)
+          # WalletConnect project ID for this build. Set STARPORT_WC_PROJECT_ID in
+          # App settings -> Environment variables (get one free at cloud.reown.com).
+          # Left unset, the build ships with WalletConnect switched off and says so.
+          if [ -n "$STARPORT_WC_PROJECT_ID" ]; then
+            printf 'globalThis.__STARPORT_WC_PROJECT_ID__ = globalThis.__STARPORT_WC_PROJECT_ID__ || %s;\n' "\"$STARPORT_WC_PROJECT_ID\"" > www/starport-config.js
+          fi
           npx cap sync ios
       - name: Build ipa
         script: |
